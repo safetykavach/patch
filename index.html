@@ -35,7 +35,7 @@ textarea{font:12px/1.4 ui-monospace,Consolas,monospace;min-height:120px;resize:v
 .mut{color:var(--mut)}
 .pane{display:none}.pane.on{display:block}
 .m{font:12px ui-monospace,Consolas,monospace;max-height:260px;overflow:auto;background:var(--code);padding:8px;border-radius:7px;white-space:pre}
-.ok{color:var(--ok)}.er{color:var(--er)}
+.ok{color:var(--ok)}.er{color:var(--er)}.warn{color:#d97706}
 .part{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--bd);padding:6px 0;font-size:13px}
 .part span{flex:1}
 .qbar{display:flex;gap:6px;margin:4px 0;flex-wrap:wrap}
@@ -47,6 +47,7 @@ details[open]>summary{margin-bottom:10px}
 #fs-exit{display:none;position:fixed;top:20px;right:20px;z-index:1000000;background:#dc2626;color:#fff;border-radius:50%;width:44px;height:44px;font-size:20px;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.5);cursor:pointer;border:none;}
 .patch-item{padding:8px;border-radius:6px;margin-bottom:6px;font-size:12px;cursor:pointer;border:1px solid transparent;transition:0.2s}
 .patch-success{background:rgba(22,163,74,0.1);border-color:rgba(22,163,74,0.3);color:var(--ok)}
+.patch-warn{background:rgba(217,119,6,0.12);border-color:rgba(217,119,6,0.35);color:#d97706;cursor:default}
 .patch-fail{background:rgba(220,38,38,0.1);border-color:rgba(220,38,38,0.3);color:var(--er)}
 .patch-fail:hover{background:rgba(220,38,38,0.15);border-color:var(--er)}
 .editor-area{width:100%;height:60vh;background:#1e1e1e;color:#d4d4d4;font-family:monospace;padding:10px;border-radius:7px;border:1px solid #333;}
@@ -117,7 +118,7 @@ details[open]>summary{margin-bottom:10px}
   <!-- FIND REPLACE / AI PATCH -->
   <div class="pane card" id="p-fr">
     <b>🤖 Bulk AI Patch Apply</b>
-    <p class="mut" style="font-size:12px; margin-bottom:8px;">Paste the <b>entire AI response</b> below. The tool will auto-extract all patches, apply them, and give you a report.</p>
+    <p class="mut" style="font-size:12px; margin-bottom:8px;">Paste the <b>entire AI response</b> below. The tool will auto-extract all patches, check duplicates, apply them, and give you a report.</p>
     
     <div id="qbar-patch"></div>
     <textarea id="patch" placeholder="Paste the full AI response here (including markdown blocks)…" style="min-height:180px;"></textarea>
@@ -681,6 +682,31 @@ function _normalizePatchMarkers(text){
     });
 }
 
+function _collapseWrappedStatements(str){
+  return String(str || '')
+    .split('\n')
+    .map(function(l){ return l.trim(); })
+    .filter(Boolean)
+    .join(' ')
+    .replace(/\s+/g, ' ');
+}
+
+function _blockAlreadyExists(fileText, repStr, findStr){
+  var repTrim = String(repStr || '').trim();
+  if(!repTrim) return false;
+  if(fileText.indexOf(repStr) > -1) return true;
+
+  var normRep = _collapseWrappedStatements(repStr);
+  var normFind = _collapseWrappedStatements(findStr);
+  if(normRep && normRep === normFind) return true;
+
+  if(normRep.length >= 16){
+    var normFile = _collapseWrappedStatements(fileText);
+    if(normFile.indexOf(normRep) > -1) return true;
+  }
+  return false;
+}
+
 function _doApplyPatch(){
   var rawSrc = $('#patch').value;
   if(!rawSrc.trim()){toast('Patch textarea khali hai');return;}
@@ -688,7 +714,7 @@ function _doApplyPatch(){
   var src = _normalizePatchMarkers(rawSrc);
   var n=0, sel=$('#frf').value, lastFname='';
   var resultsHtml = [];
-  var successCount = 0, failCount = 0;
+  var successCount = 0, warnCount = 0, failCount = 0;
   var g = {};
 
   var scanPos = 0;
@@ -740,6 +766,12 @@ function _doApplyPatch(){
       resultsHtml.push('<div class="patch-item patch-fail">❌ <b>#'+n+'</b> FILE NOT FOUND: '+esc(fname)+'</div>');
       continue;
     }
+
+    if(_blockAlreadyExists(f.text, repStr, findStr)){
+      warnCount++;
+      resultsHtml.push('<div class="patch-item patch-warn">⚠️ <b>#'+n+'</b> SKIPPED in '+esc(f.name)+': <b>this block is already exists</b></div>');
+      continue;
+    }
     
     var cnt = f.text.split(findStr).length - 1;
     var usedFuzzy = false, applied = false, startLine = 0;
@@ -789,22 +821,14 @@ function _doApplyPatch(){
   var gr = Object.keys(g).map(function(k){ return {name:k, prev:g[k]}; });
   if(gr.length > 0) push(gr, 'Bulk AI Patch ('+successCount+' applied)', 'Processed '+n+' patches');
   
-  var summary = '<div style="font-weight:700;margin-bottom:8px;font-size:14px;">Scanned <b>'+n+'</b> patches → <span class="ok">'+successCount+' Applied</span>, <span class="er">'+failCount+' Failed</span></div>';
+  var summary = '<div style="font-weight:700;margin-bottom:8px;font-size:14px;">Scanned <b>'+n+'</b> patches → <span class="ok">'+successCount+' Applied</span>, <span class="warn">'+warnCount+' Already Exists</span>, <span class="er">'+failCount+' Failed</span></div>';
   $('#pst').innerHTML = summary + resultsHtml.join('');
   
-  if(failCount === 0) toast('All '+successCount+' patches applied! ✓');
-  else toast(successCount+' applied, '+failCount+' failed. Click red items for AI instructions.');
+  if(failCount === 0 && warnCount === 0) toast('All '+successCount+' patches applied! ✓');
+  else if(warnCount > 0 && failCount === 0) toast(successCount+' applied, '+warnCount+' skipped (already exists).');
+  else toast(successCount+' applied, '+warnCount+' already exists, '+failCount+' failed.');
   
   refresh();
-}
-
-function _collapseWrappedStatements(str){
-  return String(str || '')
-    .split('\n')
-    .map(function(l){ return l.trim(); })
-    .filter(Boolean)
-    .join(' ')
-    .replace(/\s+/g, ' ');
 }
 
 function _advancedFuzzyFind(text, find){
