@@ -101,14 +101,16 @@ details[open]>summary{margin-bottom:10px}
   <!-- EXTRACT -->
   <div class="pane card" id="p-ext">
     <b>Extract</b>
-    <p class="mut" style="font-size:12px;">Keywords: <code>fn:doGet</code> · <code>file:120-180</code> · text</p>
+    <p class="mut" style="font-size:12px;">Keywords: <code>fn:doGet</code> · <code>file:120-180</code> · text (AI ka copyable keyword block bhi yahan direct paste karke extract kar sakte hain)</p>
     <div id="qbar-kw"></div>
     <textarea id="kw" placeholder="fn:doGet&#10;code.gs:120-180&#10;sendMail"></textarea>
     <div class="row">
       <label>Context <input type="number" id="ctx" value="3" min="0" max="50"></label>
       <label><input type="checkbox" id="eln" checked> Lines</label>
       <label>Max <input type="number" id="mx" value="15" min="1"></label>
-      <button id="bext">Extract</button><button class="s" id="bcext">Copy</button>
+      <button id="bext">Extract</button>
+      <button class="s" id="bcext">Copy</button>
+      <button class="s" id="bcext-clean">Copy Clean Keywords</button>
     </div>
     <div id="est" class="mut" style="font-size:12px;"></div>
     <textarea id="eout" style="min-height:240px" readonly></textarea>
@@ -198,6 +200,7 @@ details[open]>summary{margin-bottom:10px}
 var $=function(s){return document.querySelector(s)};
 var files=[],undo=[],redo=[],hist=[],pfOff={};
 var mockSheetData = {};
+var _lastCleanKeywords = [];
 
 function esc(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
 function toast(t){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none'},2200)}
@@ -429,7 +432,8 @@ var EXTRACT_REQ_BLOCK =
   'Keywords: fn:doGet · file:120-180 · text\n' +
   '- fn:functionName     -> full function\n' +
   '- fileName:START-END  -> line range\n' +
-  '- any text            -> matching lines with context';
+  '- any text            -> matching lines with context\n' +
+  'COPYABLE KEYWORD BLOCK RULE: Whenever the user asks for extract requirements/keywords in a copyable block, output ONLY raw extract queries (one per line: fn:name, fileName:START-END, or exact symbol/text) with ZERO prose, headings, bullets, or explanations, using ONLY names/ranges present in the index/bridge.';
 
 function instrLite(n, fileListStr){
 return '=== INSTRUCTIONS FOR AI (READ FIRST) ===\n'+
@@ -563,16 +567,37 @@ function fmt(L,a,b,ln,head){
   for(var i=a;i<=b;i++)o.push(ln?(('       '+(i+1)).slice(-w)+'| '+L[i]):L[i]);
   return o.join('\n');
 }
+function _cleanExtractLine(rawLine){
+  var s = String(rawLine || '')
+    .replace(/```[a-zA-Z0-9_-]*/g, '')
+    .replace(/^\s*(?:[-*•]+|\d+[.)])\s+/, '')
+    .replace(/[`"']/g, '')
+    .trim();
+  if(!s) return '';
+  if(/^(?:extract\s+requirements|keywords:|copyable\s+keyword\s+block\s+rule:|requirements\s*-|notes?:|for\s+example:)/i.test(s)) return '';
+  if(/^(?:1\.|2\.|3\.|4\.|5\.)\s+/.test(s) && s.indexOf(':') === -1 && /\s{2,}/.test(s)) return '';
+  var fnParens = s.match(/^(fn:\s*)?([A-Za-z_$][\w$]*)\s*\(\s*\)$/i);
+  if(fnParens) return (fnParens[1] ? 'fn:' : '') + fnParens[2];
+  var rangeParen = s.match(/^([^\s:]+)\s*:\s*(\d+)\s*[-–]\s*(\d+)\s*\(.*\)$/);
+  if(rangeParen) return rangeParen[1] + ':' + rangeParen[2] + '-' + rangeParen[3];
+  return s;
+}
 $('#bext').onclick=function(){
-  var ks=$('#kw').value.split(/\r?\n/).map(function(s){return s.trim()}).filter(Boolean),
-      ctx=+$('#ctx').value||0,ln=$('#eln').checked,mx=+$('#mx').value||15,out=[],miss=[];
+  var rawLines=$('#kw').value.split(/\r?\n/),
+      ks=[],seenKw={};
+  rawLines.forEach(function(rl){
+    var cl=_cleanExtractLine(rl);
+    if(cl && !seenKw[cl.toLowerCase()]){seenKw[cl.toLowerCase()]=true;ks.push(cl);}
+  });
+  _lastCleanKeywords = ks.slice();
+  var ctx=+$('#ctx').value||0,ln=$('#eln').checked,mx=+$('#mx').value||15,out=[],miss=[];
   var maps=files.map(function(f){return {f:f,L:lines(f.text),d:detect(f)}});
   ks.forEach(function(k){
     var m=k.match(/^(?:(.+?)\s*:\s*)?(\d+)\s*[-–]\s*(\d+)$/),hit=false;
     if(m){
       maps.forEach(function(x){
         if(m[1]&&x.f.name.toLowerCase()!==m[1].toLowerCase())return;
-        var a=Math.max(0,+m[2]-1),b=Math.min(x.L.length-1,+m[3]-1);
+        var a=Math.max(0,Math.min(x.L.length-1,+m[2]-1)),b=Math.max(0,Math.min(x.L.length-1,+m[3]-1));
         if(a<=b&&(m[1]||maps.length===1)){out.push(fmt(x.L,a,b,ln,'FILE: '+x.f.name+' | LINES '+(a+1)+'-'+(b+1)));hit=true}
       });
     }else{
@@ -600,9 +625,14 @@ $('#bext').onclick=function(){
     if(!hit)miss.push(k);
   });
   $('#eout').value=out.join('\n\n');
-  $('#est').innerHTML=out.length+' block(s) mile.'+(miss.length?' <span class="er">Nahi mila: '+esc(miss.join(', '))+'</span>':' <span class="ok">Sab mil gaye ✓</span>');
+  $('#est').innerHTML=out.length+' block(s) mile ('+ks.length+' clean keyword(s)).'+(miss.length?' <span class="er">Nahi mila: '+esc(miss.join(', '))+'</span>':' <span class="ok">Sab mil gaye ✓</span>');
 };
 $('#bcext').onclick=function(){if($('#eout').value)copy($('#eout').value)};
+$('#bcext-clean').onclick=function(){
+  var list = _lastCleanKeywords.length ? _lastCleanKeywords : $('#kw').value.split(/\r?\n/).map(_cleanExtractLine).filter(Boolean);
+  if(!list.length) return toast('No clean keywords');
+  copy(list.join('\n'));
+};
 
 /* find replace */
 function mkRx(){
