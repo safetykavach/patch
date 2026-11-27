@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code Packer – AI Ready + Find/Replace</title>
+<!-- SheetJS for Excel/CSV Parsing -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#667085;--bd:#d9dde3;--ac:#2563eb;--acx:#fff;--ok:#16a34a;--er:#dc2626;--code:#f1f3f6}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14161a;--card:#1d2026;--tx:#e8eaed;--mut:#98a2b3;--bd:#333842;--ac:#5b8def;--acx:#0b1220;--ok:#4ade80;--er:#f87171;--code:#12141a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,Segoe UI,Roboto,sans-serif}
+.w{max-width:1100px;margin:0 auto;padding:12px}
+h1{font-size:18px;margin:0 0 10px;font-weight:700}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:10px}
+/* TINY DROPZONE */
+.drop{border:1px dashed var(--bd);border-radius:7px;padding:8px 12px;text-align:center;color:var(--mut);cursor:pointer;font-size:12px;display:inline-block;width:100%;transition:0.2s}
+.drop.on{border-color:var(--ac);color:var(--ac);background:rgba(37,99,235,0.05)}
+button,select,input[type=number]{font:inherit}
+button{background:var(--ac);color:var(--acx);border:0;border-radius:7px;padding:7px 13px;cursor:pointer;font-size:13px}
+button.s{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+button:disabled{opacity:.4;cursor:default}
+input[type=text],textarea,select,input[type=number]{width:100%;background:var(--code);color:var(--tx);border:1px solid var(--bd);border-radius:7px;padding:7px;font-size:13px}
+textarea{font:12px/1.4 ui-monospace,Consolas,monospace;min-height:120px;resize:vertical}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.row>label{display:flex;gap:5px;align-items:center;font-size:13px}
+.row input[type=number]{width:80px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.tabs button{background:var(--card);color:var(--tx);border:1px solid var(--bd);padding:6px 10px;font-size:13px}
+.tabs button.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+.chip{display:inline-flex;gap:4px;align-items:center;background:var(--code);border:1px solid var(--bd);border-radius:20px;padding:2px 8px;margin:2px 4px 0 0;font-size:11px}
+.chip b{cursor:pointer;color:var(--er);font-size:14px;margin-left:2px}
+.mod{color:var(--ok)}
+.mut{color:var(--mut)}
+.pane{display:none}.pane.on{display:block}
+.m{font:12px ui-monospace,Consolas,monospace;max-height:260px;overflow:auto;background:var(--code);padding:8px;border-radius:7px;white-space:pre}
+.ok{color:var(--ok)}.er{color:var(--er)}
+.part{display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--bd);padding:6px 0;font-size:13px}
+.part span{flex:1}
+.qbar{display:flex;gap:6px;margin:4px 0;flex-wrap:wrap}
+.qbar button{font-size:11px;padding:2px 8px;background:transparent;color:var(--tx);border:1px solid var(--bd)}
+details>summary{cursor:pointer;padding:8px 10px;background:var(--code);border-radius:7px;font-weight:700;font-size:13px;user-select:none}
+details[open]>summary{margin-bottom:10px}
+/* FULLSCREEN PREVIEW */
+#pv-frame{width:100%;height:640px;border:1px solid var(--bd);border-radius:8px;background:#fff;transition:all 0.2s}
+#pv-frame.fs{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:999999;border-radius:0;border:none}
+/* Floating Exit Button */
+#fs-exit{display:none;position:fixed;top:20px;right:20px;z-index:1000000;background:#dc2626;color:#fff;border-radius:50%;width:44px;height:44px;font-size:20px;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.5);cursor:pointer;border:none;}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+    <h1 style="margin:0;">🧩 Code Packer</h1>
+    <div id="drop" class="drop" style="width:auto;padding:6px 12px;">📂 Import Code / Data Files</div>
+    <input type="file" id="fi" multiple hidden accept=".txt,.js,.gs,.html,.csv,.xlsx">
+  </div>
+
+  <div id="chips" style="margin-bottom:10px;"></div>
+
+  <div class="tabs" id="tabs"></div>
+
+  <!-- PACK -->
+  <div class="pane card" id="p-pack">
+    <b>AI Pack</b>
+    <p class="mut" style="font-size:12px;"><b>Lite</b> = index + GAS bridge. <b>Full</b> = poora code parts mein.</p>
+    <div class="row">
+      <label>Mode <select id="pmode" style="width:auto"><option value="lite">⚡ Lite</option><option value="full">Full</option></select></label>
+      <label>Size <input type="number" id="psize" value="28000" step="1000" min="3000"></label>
+      <label><input type="checkbox" id="pln" checked> Lines</label>
+      <label><input type="checkbox" id="pins" checked> Instr</label>
+      <label><input type="checkbox" id="pmap" checked> Map</label>
+      <button id="bpack">Generate</button>
+      <button class="s" id="bdlpack" disabled>Download</button>
+    </div>
+    <div id="pfiles" class="row mut" style="font-size:11px;"></div>
+    <div id="pout"></div>
+  </div>
+
+  <!-- MAP -->
+  <div class="pane card" id="p-map">
+    <b>Function Map</b>
+    <div class="row"><button id="bmap">Build map</button><button class="s" id="bcmap">Copy</button></div>
+    <textarea id="mout" readonly></textarea>
+  </div>
+
+  <!-- EXTRACT -->
+  <div class="pane card" id="p-ext">
+    <b>Extract</b>
+    <p class="mut" style="font-size:12px;">Keywords: <code>fn:doGet</code> · <code>file:120-180</code> · text</p>
+    <div id="qbar-kw"></div>
+    <textarea id="kw" placeholder="fn:doGet&#10;code.gs:120-180&#10;sendMail"></textarea>
+    <div class="row">
+      <label>Context <input type="number" id="ctx" value="3" min="0" max="50"></label>
+      <label><input type="checkbox" id="eln" checked> Lines</label>
+      <label>Max <input type="number" id="mx" value="15" min="1"></label>
+      <button id="bext">Extract</button><button class="s" id="bcext">Copy</button>
+    </div>
+    <div id="est" class="mut" style="font-size:12px;"></div>
+    <textarea id="eout" style="min-height:240px" readonly></textarea>
+  </div>
+
+  <!-- FIND REPLACE -->
+  <div class="pane card" id="p-fr">
+    <b>✏️ Find & Replace</b>
+    <details style="margin-bottom:14px;">
+      <summary>⚙️ Manual Find & Replace</summary>
+      <div class="row"><select id="frf" style="max-width:300px"></select></div>
+      <div id="qbar-ff"></div>
+      <textarea id="ff" placeholder="Find…" style="min-height:60px"></textarea>
+      <div id="qbar-fr"></div>
+      <textarea id="fr" placeholder="Replace…" style="min-height:60px;margin-top:6px"></textarea>
+      <div class="row">
+        <label><input type="checkbox" id="frx"> Regex</label>
+        <label><input type="checkbox" id="frc"> Case</label>
+        <label><input type="checkbox" id="frw"> Word</label>
+        <button class="s" id="bprev">Preview</button>
+        <button id="brep">Replace all</button>
+        <button class="s" id="bund">↶ Undo</button>
+        <button class="s" id="bred">↷ Redo</button>
+      </div>
+      <div id="frst" class="mut" style="font-size:12px;"></div>
+      <div class="m" id="frlist" style="display:none"></div>
+    </details>
+
+    <b>🤖 AI Patch</b>
+    <p class="mut" style="font-size:12px;">Paste patch here.</p>
+    <div id="qbar-patch"></div>
+    <textarea id="patch" placeholder="FILE: name&#10;<<<<<<< FIND…"></textarea>
+    <div class="row">
+      <label><input type="checkbox" id="pfirst"> First match only</label>
+      <button id="bsmart" style="background:linear-gradient(135deg,#16a34a,#22c55e);">⚡ Paste & Apply</button>
+      <button class="s" id="bpatch">Apply manually</button>
+    </div>
+    <div id="pst" style="font-size:13px;margin-top:8px;"></div>
+    <b>📜 History</b>
+    <div class="m" id="hist" style="max-height:200px;margin-top:6px;"></div>
+  </div>
+
+  <!-- PREVIEW -->
+  <div class="pane card" id="p-preview">
+    <b>🖥️ Live Preview + Mock Data</b>
+    
+    <!-- NEW: Dedicated CSV/XLSX Upload Button for Preview -->
+    <div style="background:rgba(37,99,235,0.05);border:1px solid var(--ac);border-radius:7px;padding:10px;margin:10px 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+      <div>
+        <div style="font-weight:700;font-size:13px;color:var(--ac);">📊 Data Injector</div>
+        <div class="mut" style="font-size:11px;">Upload CSV/XLSX to load real data into the mock Google Sheet.</div>
+      </div>
+      <button class="s" onclick="document.getElementById('fi-data').click()" style="border-color:var(--ac);color:var(--ac);font-weight:700;">Upload Data File</button>
+      <input type="file" id="fi-data" multiple accept=".csv,.xlsx" hidden>
+    </div>
+
+    <div class="row">
+      <select id="pv-file" style="max-width:200px"></select>
+      <button id="bpreview">Load Preview</button>
+      <button class="s" id="bpreviewnew">New Tab</button>
+      <button class="s" id="bfullscreen" style="margin-left:auto;border-color:var(--ac);color:var(--ac);">⛶ Full Screen</button>
+    </div>
+    <div class="mut" id="pv-status" style="font-size:12px;margin:4px 0;"></div>
+    <iframe id="pv-frame"></iframe>
+  </div>
+
+  <!-- EXPORT -->
+  <div class="pane card" id="p-ex">
+    <b>💾 Export Files</b>
+    <p class="mut" style="font-size:12px;">Page band karne se pehle download kar lo.</p>
+    <div id="exl"></div>
+    <div class="row"><button id="bdlall" class="s">Download Combined .txt</button></div>
+  </div>
+
+  <div id="toast" class="mut" style="position:fixed;bottom:14px;right:14px;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;display:none;z-index:99999;box-shadow:0 4px 12px rgba(0,0,0,.15)"></div>
+</div>
+
+<!-- FLOATING EXIT BUTTON FOR FULL SCREEN -->
+<button id="fs-exit" title="Exit Full Screen">✖</button>
+
+<script>
+var $=function(s){return document.querySelector(s)};
+var files=[],undo=[],redo=[],hist=[],pfOff={};
+var mockSheetData = {}; // Will hold CSV/XLSX data mapped by Sheet Name
+
+function esc(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function toast(t){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none'},2200)}
+function copy(t){
+  function fb(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('Copied ✓')}catch(e){toast('Copy fail')}a.remove()}
+  try{navigator.clipboard.writeText(t).then(function(){toast('Copied ✓')},fb)}catch(e){fb()}
+}
+function dl(name,text){var b=new Blob([text],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function lines(t){return t.split(/\r?\n/)}
+function getF(n){return files.filter(function(f){return f.name===n})[0]}
+
+/* tabs */
+var T=[['pack','📦 Pack'],['map','🗺 Map'],['ext','🔍 Extract'],['fr','✏️ Find/Replace'],['preview','🖥️ Preview'],['ex','💾 Export']];
+$('#tabs').innerHTML=T.map(function(t){return '<button data-t="'+t[0]+'">'+t[1]+'</button>'}).join('');
+$('#tabs').onclick=function(e){var t=e.target.dataset.t;if(t)show(t)};
+function show(t){T.forEach(function(x){$('#p-'+x[0]).classList.toggle('on',x[0]===t)});[].forEach.call($('#tabs').children,function(b){b.classList.toggle('on',b.dataset.t===t)})}
+show('pack');
+
+/* import */
+var drop=$('#drop'),fi=$('#fi'),fiData=$('#fi-data');
+drop.onclick=function(){fi.click()};
+fiData.onchange=function(){load(fiData.files);fiData.value=''};
+['dragover','dragenter'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('on')})});
+['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('on')})});
+drop.addEventListener('drop',function(e){load(e.dataTransfer.files)});
+fi.onchange=function(){load(fi.files);fi.value=''};
+
+// Load function handles both Code and CSV/XLSX
+function load(list){
+  [].forEach.call(list,function(f){
+    var isSheet = /\.(csv|xlsx)$/i.test(f.name);
+    var r=new FileReader();
+    
+    if (isSheet) {
+      r.onload=function(e){
+        try {
+          var data = new Uint8Array(e.target.result);
+          var workbook = XLSX.read(data, {type: 'array'});
+          var sheetName = f.name.replace(/\.[^/.]+$/, ""); // Remove extension
+          
+          // Get first sheet's data as 2D array
+          var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+          var jsonArr = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
+          
+          mockSheetData[sheetName] = jsonArr;
+          toast('Data loaded for sheet: ' + sheetName);
+          refresh();
+        } catch(err) {
+          toast('Error reading file: ' + err.message);
+        }
+      };
+      r.readAsArrayBuffer(f);
+    } else {
+      r.onload=function(){
+        var _txt = String(r.result).replace(/\r\n/g,'\n');
+        var ex=getF(f.name);
+        if(ex){ex.text=ex.orig=_txt}else files.push({name:f.name,text:_txt,orig:_txt});
+        refresh();
+      };
+      r.readAsText(f);
+    }
+  });
+}
+
+function refresh(){
+  $('#chips').innerHTML=files.map(function(f,i){
+    return '<span class="chip">'+esc(f.name)+' · '+lines(f.text).length+' lines'+(f.text!==f.orig?' <span class="mod">● modified</span>':'')+' <b data-i="'+i+'" title="remove">✕</b></span>';
+  }).join('') + Object.keys(mockSheetData).map(function(name){
+    return '<span class="chip" style="border-color:var(--ok);"><span style="color:var(--ok);">📊</span> Data: '+esc(name)+' <b data-sheet="'+esc(name)+'" title="remove">✕</b></span>';
+  }).join('');
+  
+  var opts=files.map(function(f){return '<option>'+esc(f.name)+'</option>'}).join('');
+  var cur=$('#frf').value;
+  $('#frf').innerHTML=opts+(files.length>1?'<option value="__all">— Sab files —</option>':'');
+  if(cur)$('#frf').value=cur;
+  
+  var htmlFiles = files.filter(function(f){
+    return /\.(html|htm)$/i.test(f.name) || /<html|<!DOCTYPE|<body|<head/i.test(f.text);
+  });
+  
+  var pvOpts = htmlFiles.map(function(f){return '<option>'+esc(f.name)+'</option>'}).join('');
+  $('#pv-file').innerHTML = pvOpts || '<option value="">(koi HTML file nahi mili)</option>';
+  
+  $('#pfiles').innerHTML=files.length?'Files: '+files.map(function(f,i){return '<label><input type="checkbox" data-pf="'+i+'"'+(pfOff[f.name]?'':' checked')+'> '+esc(f.name)+'</label>'}).join(' '):'';
+  $('#exl').innerHTML=files.map(function(f,i){
+    return '<div class="part"><span>'+esc(f.name)+' <span class="mut">('+f.text.length+' chars)</span>'+(f.text!==f.orig?' <span class="mod">● modified</span>':'')+'</span><button class="s" data-d="'+i+'">Download</button><button class="s" data-c="'+i+'">Copy</button>'+(f.text!==f.orig?'<button class="s" data-r="'+i+'">Reset original</button>':'')+'</div>';
+  }).join('')||'<span class="mut">Koi file nahi.</span>';
+  showHist();
+}
+$('#pfiles').onchange=function(e){var i=e.target.dataset.pf;if(i!=null)pfOff[files[i].name]=!e.target.checked};
+$('#chips').onclick=function(e){
+  var i=e.target.dataset.i;
+  if(i!=null){files.splice(+i,1);refresh()}
+  var sh=e.target.dataset.sheet;
+  if(sh!=null){delete mockSheetData[sh];refresh()}
+};
+$('#exl').onclick=function(e){
+  var d=e.target.dataset;
+  if(d.d!=null)dl(files[d.d].name,files[d.d].text);
+  if(d.c!=null)copy(files[d.c].text);
+  if(d.r!=null){if(confirm('Original par wapas? (sab changes hat jayenge)')){push([{name:files[d.r].name,prev:files[d.r].text}],'Reset to original', '• '+files[d.r].name+': full reset');files[d.r].text=files[d.r].orig;refresh()}}
+};
+$('#bdlall').onclick=function(){dl('all-files.txt',files.map(function(f){return '=== FILE: '+f.name+' ===\n'+f.text}).join('\n\n'))};
+
+/* function detection */
+var RX=[
+ [/^\s*(?:export\s+)?(?:async\s+)?function\s*\*?\s*([A-Za-z_$][\w$]*)\s*\(/,'function'],
+ [/^\s*(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>|[A-Za-z_$][\w$]*\s*=>)/,'function'],
+ [/^\s*(?:export\s+)?class\s+([A-Za-z_$][\w$]*)/,'class'],
+ [/^\s*<(script|style)\b/i,'tag'],
+ [/^\s*\/\/\s*[=\-#*]{3,}\s*([^=\-#*].*?)\s*[=\-#*]*\s*$/,'section']
+];
+function detect(f){
+  var L=lines(f.text),out=[],blk=false,idr=/^\s*<(div|section|main|aside|nav|header|footer|dialog|form|table)\b[^>]*\bid\s*=\s*["']([^"']+)["']/i;
+  L.forEach(function(l,i){
+    var hit=false;
+    for(var k=0;k<RX.length;k++){var m=l.match(RX[k][0]);if(m){out.push({line:i+1,name:m[1],type:RX[k][1]});hit=true;break}}
+    if(!hit&&!blk){var e=l.match(idr);if(e)out.push({line:i+1,name:e[2],type:'element'})}
+    if(/<(script|style)\b/i.test(l)&&!/<\/(script|style)>/i.test(l))blk=true;
+    else if(/<\/(script|style)>/i.test(l))blk=false;
+  });
+  return out;
+}
+function bodyEnd(L,s){
+  var d=0,st=false,q=null,bl=false;
+  for(var i=s;i<Math.min(L.length,s+4000);i++){
+    var x=L[i];
+    for(var j=0;j<x.length;j++){
+      var c=x[j],n=x[j+1];
+      if(bl){if(c=='*'&&n=='/'){bl=false;j++}continue}
+      if(q){if(c=='\\'){j++;continue}if(c==q)q=null;continue}
+      if(c=='/'&&n=='/')break;
+      if(c=='/'&&n=='*'){bl=true;j++;continue}
+      if(c=='"'||c=="'"||c=='`'){q=c;continue}
+      if(c=='{'){d++;st=true}else if(c=='}'){d--;if(st&&d<=0)return i}
+    }
+    if(q&&q!='`')q=null;
+    if(!st&&i>s+3)return s;
+  }
+  return s;
+}
+function buildMap(){
+  return files.map(function(f){
+    var d=detect(f);
+    return '## '+f.name+' ('+lines(f.text).length+' lines)\n'+(d.map(function(x){return '  L'+x.line+'  ['+x.type+'] '+x.name}).join('\n')||'  (kuch detect nahi hua)');
+  }).join('\n\n');
+}
+function buildRich(){
+  return files.map(function(f){
+    var L=lines(f.text),d=detect(f);
+    return '## '+f.name+' ('+L.length+' lines, '+f.text.length+' chars)\n'+d.map(function(x){
+      var sg=L[x.line-1].trim().replace(/\s+/g,' ').slice(0,110),e='';
+      if(x.type==='function'||x.type==='class'){var en=bodyEnd(L,x.line-1)+1;e=en>x.line?'-'+en+' ('+(en-x.line+1)+'L)':''}
+      return 'L'+x.line+e+' ['+x.type[0]+'] '+sg;
+    }).join('\n');
+  }).join('\n\n');
+}
+function buildBridge(){
+  var A={},R={};
+  function ent(k){return A[k]||(A[k]={c:[],s:null})}
+  files.forEach(function(f){lines(f.text).forEach(function(l,i){
+    var ref=f.name+':'+(i+1),m,r=/callBackend\s*\(\s*['"]([\w$]+)['"]/g;
+    while((m=r.exec(l)))ent(m[1]).c.push(ref);
+    var d=l.match(/action\s*===?\s*['"]([\w$]+)['"][^\n]*?return\s+([\w$.]+)\s*\(/);
+    if(d)ent(d[1]).s=d[2]+' @'+ref;
+    else{var d2=l.match(/action\s*===?\s*['"]([\w$]+)['"][^\n]*?return\b[^\n]*?\b([A-Za-z_$][\w$.]*)\s*\(/);if(d2&&!ent(d2[1]).s)ent(d2[1]).s=d2[2]+'() @'+ref}
+    if(l.indexOf('google.script.run')>-1){
+      var q=/\.([A-Za-z_]\w*)\s*\(/g,x;
+      while((x=q.exec(l))){if(/^(withSuccessHandler|withFailureHandler|withUserObject|withLogger)$/.test(x[1]))continue;(R[x[1]]=R[x[1]]||[]).push(ref)}
+    }
+  })});
+  var o=Object.keys(A).sort().map(function(k){var a=A[k];return k+' => '+(a.s||'?')+' | client: '+(a.c.slice(0,3).join(', ')||'-')+(a.c.length>3?' (+'+(a.c.length-3)+')':'')});
+  var rk=Object.keys(R).sort();
+  if(rk.length)o.push('','DIRECT google.script.run calls:',rk.map(function(k){return k+' <- '+R[k].slice(0,3).join(', ')}).join('\n'));
+  return o.join('\n')||'(none found)';
+}
+$('#bmap').onclick=function(){$('#mout').value=buildMap()};
+$('#bcmap').onclick=function(){if(!$('#mout').value)$('#mout').value=buildMap();copy($('#mout').value)};
+
+/* pack */
+function instrLite(n){
+return '=== INSTRUCTIONS FOR AI (READ FIRST) ===\n'+
+'This is a LARGE Google Apps Script web-app. I am NOT sending the full code (too big). I am sending only a CODE INDEX in '+n+' part(s) [PART i/'+n+'].\n'+
+'1. Do NOT answer until I say "ALL PARTS SENT". After each part reply only: "Received i/'+n+'".\n'+
+'2. Index line format: L<start>-<end> (<size>L) [f=function, c=class, t=tag, s=section] <signature line>.\n'+
+'3. ACTION BRIDGE shows each callBackend(\'action\') => which server function handles it.\n'+
+'4. NEVER guess code. To see real code, ask me for keywords:\n'+
+'     fn:functionName            -> full function\n'+
+'     fileName:START-END         -> line range\n'+
+'     any text                   -> matching lines with context\n'+
+'5. For changes, reply ONLY in this patch format:\n'+
+'FILE: fileName\n<<<<<<< FIND\n(exact existing code)\n=======\n(new code)\n>>>>>>> REPLACE\n'+
+'=== END INSTRUCTIONS ===\n';
+}
+function instr(n){
+return '=== INSTRUCTIONS FOR AI (READ FIRST) ===\n'+
+'Codebase split into '+n+' part(s). Each part is [PART i/'+n+'].\n'+
+'1. Do NOT answer until I say "ALL PARTS SENT". Reply only "Received i/'+n+'".\n'+
+'2. Lines shown as "NNN| code".\n'+
+'3. Ask keywords for exact code (fn:name / file:START-END / text).\n'+
+'4. Reply ONLY in FIND/REPLACE patch format.\n'+
+'=== END INSTRUCTIONS ===\n';
+}
+var packParts=[];
+$('#bpack').onclick=function(){
+  if(!files.length)return toast('Pehle files import karo');
+  var lite=$('#pmode').value==='lite',ln=$('#pln').checked,size=Math.max(3000,+$('#psize').value||28000),body=[];
+  if(lite)body=(buildRich()+'\n\n=== ACTION BRIDGE ===\n'+buildBridge()).split('\n');
+  else files.filter(function(f){return !pfOff[f.name]}).forEach(function(f){
+    var L=lines(f.text),w=String(L.length).length;
+    body.push('\n===== FILE: '+f.name+' ('+L.length+' lines) =====');
+    L.forEach(function(l,i){body.push(ln?(('       '+(i+1)).slice(-w)+'| '+l):l)});
+    body.push('===== END FILE: '+f.name+' =====');
+  });
+  var head=(!lite&&$('#pmap').checked?'=== FUNCTION MAP ===\n'+buildMap()+'\n=== END MAP ===\n':'');
+  var chunks=[],cur=[],len=0,reserve=($('#pins').checked?2200:0)+head.length+300;
+  var lim=size;
+  body.forEach(function(l){
+    var l2=l.length>lim?l.slice(0,lim):l;
+    if(len+l2.length+1>(chunks.length?lim:Math.max(1000,lim-reserve))&&cur.length){chunks.push(cur.join('\n'));cur=[];len=0}
+    cur.push(l2);len+=l2.length+1;
+  });
+  if(cur.length)chunks.push(cur.join('\n'));
+  var n=chunks.length;
+  packParts=chunks.map(function(c,i){
+    var t='[PART '+(i+1)+'/'+n+']\n';
+    if(i===0){if($('#pins').checked)t+=(lite?instrLite(n):instr(n))+'\n';t+=head+'\n'}
+    t+=c+'\n[END PART '+(i+1)+'/'+n+']'+(i===n-1?'\nALL PARTS SENT.':'\n(Reply only: "Received '+(i+1)+'/'+n+'")');
+    return t;
+  });
+  $('#pout').innerHTML=packParts.map(function(p,i){return '<div class="part"><span>Part '+(i+1)+'/'+n+' <span class="mut">· '+p.length+' chars</span></span><button data-p="'+i+'">Copy</button></div>'}).join('');
+  $('#bdlpack').disabled=false;
+};
+$('#pout').onclick=function(e){var i=e.target.dataset.p;if(i!=null)copy(packParts[i])};
+$('#bdlpack').onclick=function(){dl('ai-pack.txt',packParts.join('\n\n'))};
+
+/* extract */
+function fmt(L,a,b,ln,head){
+  var w=String(b+1).length,o=['=== '+head+' ==='];
+  for(var i=a;i<=b;i++)o.push(ln?(('       '+(i+1)).slice(-w)+'| '+L[i]):L[i]);
+  return o.join('\n');
+}
+$('#bext').onclick=function(){
+  var ks=$('#kw').value.split(/\r?\n/).map(function(s){return s.trim()}).filter(Boolean),
+      ctx=+$('#ctx').value||0,ln=$('#eln').checked,mx=+$('#mx').value||15,out=[],miss=[];
+  var maps=files.map(function(f){return {f:f,L:lines(f.text),d:detect(f)}});
+  ks.forEach(function(k){
+    var m=k.match(/^(?:(.+?)\s*:\s*)?(\d+)\s*[-–]\s*(\d+)$/),hit=false;
+    if(m){
+      maps.forEach(function(x){
+        if(m[1]&&x.f.name.toLowerCase()!==m[1].toLowerCase())return;
+        var a=Math.max(0,+m[2]-1),b=Math.min(x.L.length-1,+m[3]-1);
+        if(a<=b&&(m[1]||maps.length===1)){out.push(fmt(x.L,a,b,ln,'FILE: '+x.f.name+' | LINES '+(a+1)+'-'+(b+1)));hit=true}
+      });
+    }else{
+      var nm=k.replace(/^fn:\s*/i,'').replace(/\(\)?$/,''),isFn=/^fn:/i.test(k);
+      maps.forEach(function(x){
+        x.d.forEach(function(d){
+          if(d.name===nm&&d.type!=='section'&&d.type!=='tag'&&d.type!=='element'){
+            var e=bodyEnd(x.L,d.line-1);
+            out.push(fmt(x.L,d.line-1,e,ln,'FILE: '+x.f.name+' | '+d.type+' '+d.name+' | LINES '+d.line+'-'+(e+1)));hit=true;
+          }
+        });
+      });
+      if(!hit&&!isFn){
+        var cnt=0,low=k.toLowerCase();
+        maps.forEach(function(x){
+          for(var i=0;i<x.L.length&&cnt<mx;i++){
+            if(x.L[i].toLowerCase().indexOf(low)>-1){
+              var a=Math.max(0,i-ctx),b=Math.min(x.L.length-1,i+ctx);
+              out.push(fmt(x.L,a,b,ln,'FILE: '+x.f.name+' | MATCH "'+k+'" at line '+(i+1)));cnt++;hit=true;i=b;
+            }
+          }
+        });
+      }
+    }
+    if(!hit)miss.push(k);
+  });
+  $('#eout').value=out.join('\n\n');
+  $('#est').innerHTML=out.length+' block(s) mile.'+(miss.length?' <span class="er">Nahi mila: '+esc(miss.join(', '))+'</span>':' <span class="ok">Sab mil gaye ✓</span>');
+};
+$('#bcext').onclick=function(){if($('#eout').value)copy($('#eout').value)};
+
+/* find replace */
+function mkRx(){
+  var f=$('#ff').value;if(!f)return null;
+  var s=$('#frx').checked?f:f.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  if($('#frw').checked)s='\\b'+s+'\\b';
+  try{return new RegExp(s,'g'+($('#frc').checked?'':'i'))}catch(e){$('#frst').innerHTML='<span class="er">Invalid regex: '+esc(e.message)+'</span>';return null}
+}
+function targets(){var v=$('#frf').value;return v==='__all'?files:files.filter(function(f){return f.name===v})}
+$('#bprev').onclick=function(){
+  var rx=mkRx();if(!rx)return;var tot=0,html=[];
+  targets().forEach(function(f){
+    var L=lines(f.text);
+    L.forEach(function(l,i){var m=l.match(new RegExp(rx.source,rx.flags));if(m){tot+=m.length;if(html.length<200)html.push(esc(f.name)+':'+(i+1)+'  '+esc(l.trim().slice(0,160)))}});
+  });
+  $('#frst').textContent=tot+' match(es)';
+  var b=$('#frlist');b.style.display=tot?'block':'none';b.innerHTML=html.join('\n');
+};
+function push(group,label,detail){
+  undo.push({g:group,label:label,detail:detail||'',t:new Date().toLocaleTimeString()});
+  redo=[];
+  hist.push({label:label,detail:detail||'',t:new Date().toLocaleTimeString()});
+}
+$('#brep').onclick=function(){
+  var rx=mkRx();if(!rx)return;var rep=$('#fr').value,g=[],tot=0,details=[];
+  targets().forEach(function(f){
+    var c=0,nt=f.text.replace(rx,function(){c++;return rep});
+    if(c){g.push({name:f.name,prev:f.text});f.text=nt;tot+=c;details.push('• '+f.name+': '+c+' replacements')}
+  });
+  if(!g.length)return $('#frst').textContent='Kuch match nahi hua.';
+  push(g,'Replace "'+$('#ff').value.slice(0,30)+'" → "'+rep.slice(0,30)+'" ('+tot+')',details.join('\n'));
+  $('#frst').innerHTML='<span class="ok">'+tot+' replace ho gaye ✓ (Undo available)</span>';
+  refresh();
+};
+$('#bund').onclick=function(){
+  var u=undo.pop();if(!u)return toast('Undo ke liye kuch nahi');
+  var r=u.g.map(function(x){var f=getF(x.name);var n=f.text;f.text=x.prev;return {name:x.name,prev:n}});
+  redo.push({g:r,label:u.label,detail:u.detail});toast('Undo: '+u.label);hist.push({label:'↶ UNDO '+u.label,detail:'(reverted: '+u.label+')',t:new Date().toLocaleTimeString()});refresh();
+};
+$('#bred').onclick=function(){
+  var u=redo.pop();if(!u)return toast('Redo ke liye kuch nahi');
+  var r=u.g.map(function(x){var f=getF(x.name);var n=f.text;f.text=x.prev;return {name:x.name,prev:n}});
+  undo.push({g:r,label:u.label,detail:u.detail});toast('Redo: '+u.label);hist.push({label:'↷ REDO '+u.label,detail:'(reapplied: '+u.label+')',t:new Date().toLocaleTimeString()});refresh();
+};
+function showHist(){
+  $('#hist').textContent = hist.slice(-40).reverse().map(function(h){
+    var head=(h.t?'['+h.t+'] ':'')+h.label;
+    if(h.detail) return head+'\n'+h.detail.split('\n').map(function(l){return '   '+l}).join('\n');
+    return head;
+  }).join('\n\n') || '(empty)';
+}
+
+/* patch apply */
+function _doApplyPatch(){
+  var src=$('#patch').value.replace(/\r\n/g,'\n');
+  if(!src.trim()){toast('Patch textarea khali hai');return;}
+  var re=/(?:FILE:\s*(.+?)\s*\n)?<{5,9}\s*FIND\s*\n([\s\S]*?)\n={5,9}\n([\s\S]*?)\n?>{5,9}\s*REPLACE/g;
+  var m,res=[],g={},n=0,sel=$('#frf').value,details=[];
+  while((m=re.exec(src))){
+    n++;
+    var fname=m[1]?m[1].trim():(sel&&sel!=='__all'?sel:(files[0]&&files[0].name));
+    var f=getF(fname),find=m[2],rep=m[3];
+    if(!f){
+      res.push('<span class="er">#'+n+' file nahi mili: '+esc(fname||'?')+'</span>');
+      details.push('#'+n+' ✗ file not found: '+(fname||'?'));
+      continue;
+    }
+    var cnt=f.text.split(find).length-1;
+    var usedFuzzy=false, applied=false, startLine=0;
+    if(cnt>1 && !$('#pfirst').checked){
+      res.push('<span class="er">#'+n+' '+cnt+' jagah mila – ambiguous, skip ('+esc(f.name)+')</span>');
+      details.push('#'+n+' ✗ ambiguous ('+cnt+'× match) in '+f.name);
+      continue;
+    }
+    if(cnt>0){
+      if(!g[f.name])g[f.name]=f.text;
+      var i0=f.text.indexOf(find);
+      startLine=f.text.slice(0,i0).split('\n').length;
+      f.text=f.text.slice(0,i0)+rep+f.text.slice(i0+find.length);
+      applied=true;
+    } else {
+      var fz=_fuzzyFind(f.text, find);
+      if(fz){
+        if(!g[f.name])g[f.name]=f.text;
+        startLine=f.text.slice(0,fz.start).split('\n').length;
+        f.text=f.text.slice(0,fz.start)+rep+f.text.slice(fz.start+fz.len);
+        applied=true;usedFuzzy=true;
+      }
+    }
+    if(!applied){
+      res.push('<span class="er">#'+n+' FIND text nahi mila ('+esc(f.name)+')'+_patchHint(f.text, find)+'</span>');
+      var firstLine=(find.split('\n').filter(function(l){return l.trim()})[0]||'').trim().slice(0,50);
+      details.push('#'+n+' ✗ not matched in '+f.name+' :: "'+firstLine+'"');
+      continue;
+    }
+    var firstFindLine=(find.split('\n').filter(function(l){return l.trim()})[0]||'').trim().slice(0,60);
+    res.push('<span class="ok">#'+n+' applied ('+esc(f.name)+' L'+startLine+')'+(usedFuzzy?' <span class="mut">[fuzzy]</span>':'')+'</span>');
+    details.push('#'+n+' ✓ '+f.name+' @ L'+startLine+(usedFuzzy?' [fuzzy]':'')+' :: "'+firstFindLine+'"');
+  }
+  if(!n){res.push('<span class="er">Koi FIND/REPLACE block nahi mila.</span>');details.push('✗ no blocks parsed');}
+  var gr=Object.keys(g).map(function(k){return {name:k,prev:g[k]}});
+  var okCount=res.filter(function(x){return x.indexOf('class="ok"')>-1}).length;
+  if(gr.length)push(gr,'AI patch ('+gr.length+' file, '+okCount+'/'+n+' block)',details.join('\n'));
+  $('#pst').innerHTML=res.join('<br>');refresh();
+}
+$('#bpatch').onclick=_doApplyPatch;
+$('#bsmart').onclick=function(){
+  if(navigator.clipboard && navigator.clipboard.readText){
+    navigator.clipboard.readText().then(function(txt){
+      if(!txt.trim()){_showPasteModal('patch', true);return;}
+      $('#patch').value=txt;
+      toast('Pasted '+txt.length+' chars — applying…');
+      _doApplyPatch();
+    }).catch(function(){_showPasteModal('patch', true)});
+  } else {
+    _showPasteModal('patch', true);
+  }
+};
+
+/* quick paste with modal fallback */
+function quickSelect(id){var t=document.getElementById(id);if(!t)return;t.focus();t.select();toast('Selected ✓')}
+function quickClear(id){var t=document.getElementById(id);if(!t)return;t.value='';t.focus();toast('Cleared')}
+function quickPaste(id, autoApply){
+  if(navigator.clipboard && navigator.clipboard.readText){
+    navigator.clipboard.readText().then(function(txt){
+      var t=document.getElementById(id);
+      if(t){t.value=txt;t.focus();toast('Pasted '+txt.length+' chars')}
+      if(autoApply && id==='patch') _doApplyPatch();
+    }).catch(function(){_showPasteModal(id, autoApply)});
+  } else {
+    _showPasteModal(id, autoApply);
+  }
+}
+function _showPasteModal(targetId, autoApply){
+  var existing=document.getElementById('_pasteModal');
+  if(existing)existing.remove();
+  var ov=document.createElement('div');
+  ov.id='_pasteModal';
+  ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML='<div style="background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:16px;width:min(640px,100%);max-height:85vh;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.3);">'+
+    '<div style="font-weight:700;font-size:15px;">📋 Clipboard permission nahi mili — yahan paste karo</div>'+
+    '<div class="mut" style="font-size:12px;line-height:1.4;">Neeche textarea mein <b>Ctrl+V</b> (ya Cmd+V) dabao, phir <b>OK</b>. Browser ne clipboard read block kiya, par textarea mein manually paste chalega.</div>'+
+    '<textarea id="_pasteArea" style="min-height:220px;font:12px ui-monospace,monospace;background:var(--code);color:var(--tx);border:1px solid var(--bd);border-radius:7px;padding:8px;width:100%;" placeholder="Yahan paste karo…"></textarea>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;">'+
+      '<button class="s" onclick="document.getElementById(\'_pasteModal\').remove()">Cancel</button>'+
+      '<button onclick="_applyPasteModal(\''+targetId+'\','+(autoApply?'true':'false')+')">OK — Apply</button>'+
+    '</div>'+
+  '</div>';
+  document.body.appendChild(ov);
+  setTimeout(function(){var a=document.getElementById('_pasteArea');if(a)a.focus()},50);
+}
+function _applyPasteModal(targetId, autoApply){
+  var area=document.getElementById('_pasteArea');
+  var t=document.getElementById(targetId);
+  if(area&&t){t.value=area.value;toast('Pasted '+area.value.length+' chars');}
+  var m=document.getElementById('_pasteModal');if(m)m.remove();
+  if(autoApply && targetId==='patch') _doApplyPatch();
+}
+function addQuickBtns(id, containerId, mergeApply){
+  var t=document.getElementById(id); if(!t) return;
+  var c=document.getElementById(containerId); if(!c || c.dataset.ready) return;
+  c.dataset.ready='1'; c.className='qbar';
+  var btnHTML='<button type="button" onclick="quickSelect(\''+id+'\')">☑️ Select All</button>'+
+    '<button type="button" onclick="quickPaste(\''+id+'\','+(mergeApply?'true':'false')+')">📋 Paste'+(mergeApply?' & Apply':'')+'</button>'+
+    '<button type="button" onclick="quickClear(\''+id+'\')">✕ Clear</button>';
+  c.innerHTML=btnHTML;
+}
+addQuickBtns('kw','qbar-kw',false);
+addQuickBtns('patch','qbar-patch',true);
+addQuickBtns('ff','qbar-ff',false);
+addQuickBtns('fr','qbar-fr',false);
+
+/* fuzzy helpers */
+function _fuzzyFind(text, find){
+  if(!find) return null;
+  var fLines=find.split('\n').map(function(l){return l.trim()});
+  var tLines=text.split('\n');
+  for(var i=0;i<tLines.length;i++){
+    var ok=true;
+    for(var k=0;k<fLines.length;k++){
+      if(i+k>=tLines.length){ok=false;break;}
+      if(tLines[i+k].trim()!==fLines[k]){ok=false;break;}
+    }
+    if(ok){
+      var start=0;for(var p=0;p<i;p++)start+=tLines[p].length+1;
+      var len=0;for(var k2=0;k2<fLines.length;k2++){len+=tLines[i+k2].length;if(k2<fLines.length-1)len+=1;}
+      return {start:start,len:len};
+    }
+  }
+  return null;
+}
+function _patchHint(text, find){
+  var firstFind='';
+  var fLines=find.split('\n');
+  for(var q=0;q<fLines.length;q++){if(fLines[q].trim()){firstFind=fLines[q].trim();break;}}
+  if(!firstFind)return '';
+  var probe=firstFind.slice(0,40);
+  var tLines=text.split('\n');
+  for(var i=0;i<tLines.length;i++){
+    if(tLines[i].trim().indexOf(probe)!==-1){
+      return ' <span class="mut">(hint: L'+(i+1)+' similar milti hai par full block match nahi)</span>';
+    }
+  }
+  return ' <span class="mut">(hint: koi similar line nahi — text/file galat)</span>';
+}
+
+/* FULLSCREEN PREVIEW LOGIC */
+$('#bfullscreen').onclick=function(){
+  var fr=$('#pv-frame');
+  var exitBtn=$('#fs-exit');
+  fr.classList.add('fs');
+  exitBtn.style.display='flex';
+};
+
+$('#fs-exit').onclick=function(){
+  var fr=$('#pv-frame');
+  fr.classList.remove('fs');
+  this.style.display='none';
+};
+
+/* UPDATED PREVIEW LOGIC: Fixed Mock Backend matching GAS exact specs */
+function buildPreviewHtml(html) {
+  var gsFile = files.filter(function(f){ 
+    return /\.gs$/i.test(f.name) || /function handleRequest/i.test(f.text); 
+  })[0];
+  var gsCode = gsFile ? gsFile.text : '';
+
+  var END_TAG = '<' + '/script>';
+  var START_TAG = '<' + 'script>';
+  
+  var shim = START_TAG + '(function(){'
+    + 'try {'
+    + 'var _mockProps = { "SITE_CONFIG": "{}" };'
+    + 'var _mockSheetData = ' + JSON.stringify(mockSheetData) + ';'
+    + 'var _mockSheets = {};'
+    
+    + 'function makeSheet(name) {'
+    +   'var data = _mockSheetData[name] || [];'
+    +   'return {'
+    +     'getName:function(){return name},'
+    +     'getLastRow:function(){return Math.max(1, data.length)},'
+    +     'getLastColumn:function(){return data.length > 0 && data[0].length > 0 ? data[0].length : 20},'
+    +     'getDataRange:function(){'
+    +       'return {'
+    +         'getValues:function(){ return data.length ? data : [[""]] },'
+    +         'getDisplayValues:function(){ return data.length ? data : [[""]] }'
+    +       '}'
+    +     '},'
+    +     'getRange:function(r,c,nr,nc){'
+    +       'return {'
+    +         'getValues:function(){'
+    +           'var out=[]; for(var i=0; i<nr; i++){ var row=[]; for(var j=0; j<nc; j++){ row.push( (data[r-1+i] && data[r-1+i][c-1+j]) ? data[r-1+i][c-1+j] : "" ); } out.push(row); } return out;'
+    +         '},'
+    +         'getValue:function(){ return (data[r-1] && data[r-1][c-1]) ? data[r-1][c-1] : ""; },'
+    +         'setValue:function(){},setValues:function(){},clearContent:function(){},setFontWeight:function(){},setDataValidation:function(){},setBackground:function(){}'
+    +       '}'
+    +     '},'
+    +     'appendRow:function(){},'
+    +     'getIndex:function(){return 1}'
+    +   '};'
+    + '}'
+    
+    + 'var ss = {'
+    +   'getSheetByName:function(n){if(!_mockSheets[n])_mockSheets[n]=makeSheet(n);return _mockSheets[n]},'
+    +   'insertSheet:function(n){if(!_mockSheets[n])_mockSheets[n]=makeSheet(n);return _mockSheets[n]},'
+    +   'getSheets:function(){return Object.values(_mockSheets)},'
+    +   'getUrl:function(){return "#"},'
+    +   'getId:function(){return "mock-id"}'
+    + '};'
+    
+    + 'window.SpreadsheetApp={openById:function(){return ss},getActiveSpreadsheet:function(){return ss},flush:function(){}};'
+    + 'window.PropertiesService={getScriptProperties:function(){return{getProperty:function(k){return _mockProps[k]||null},setProperty:function(k,v){_mockProps[k]=v},deleteProperty:function(k){delete _mockProps[k]}}},getUserProperties:function(){return{getProperty:function(){return null},setProperty:function(){}}},getDocumentProperties:function(){return{getProperty:function(){return null},setProperty:function(){}}}};'
+    + 'window.CacheService={getScriptCache:function(){return{get:function(){return null},put:function(){},remove:function(){}}}};'
+    + 'window.Utilities={formatDate:function(d){return "2024-01-01"},base64Encode:function(){return "b64"},base64Decode:function(){return "raw"},base64EncodeWebSafe:function(){return "b64web"},getUuid:function(){return "uuid-1234"}};'
+    + 'window.DriveApp={getFolderById:function(){return{createFile:function(){return{getId:function(){return "file-id"},getUrl:function(){return "#"}}},getFiles:function(){return{hasNext:function(){return false},next:function(){}}}}},getFileById:function(){return{getBlob:function(){return{}},getUrl:function(){return "#"}}},getRootFolder:function(){return{getFolders:function(){return{hasNext:function(){return false}}}}}};'
+    + 'window.MailApp={sendEmail:function(o){console.log("[MailApp sent]", o);}};'
+    + 'window.LockService={getScriptLock:function(){return{tryLock:function(){return true},releaseLock:function(){}}}};'
+    + 'window.Logger={log:function(){} };'
+    + 'window.UrlFetchApp={fetch:function(){return{getContentText:function(){return "{}"},getResponseCode:function(){return 200}}}};'
+    
+    + gsCode
+    
+    + 'window.callBackend=function(action,data){'
+    +   'return new Promise(function(resolve){'
+    +     'setTimeout(function(){'
+    +       'try {'
+    +         'if (typeof handleRequest === "function") {'
+    +           'var res = handleRequest(action, data ? JSON.stringify(data) : undefined);'
+    +           'resolve(res);'
+    +         '} else {'
+    +           'resolve({success:true, data:{}, site:{}, msg:"handleRequest not found"});'
+    +         '}'
+    +       '} catch(e) {'
+    +         'var msg = (e && e.message) ? e.message : String(e);'
+    +         'resolve({success:false, error:msg});'
+    +       '}'
+    +     '}, 60);'
+    +   '});'
+    + '};'
+    
+    + 'function makeRunner(){'
+    +   'var successCb=null,failureCb=null;'
+    +   'var runner={'
+    +     'withSuccessHandler:function(cb){successCb=cb;return proxy;},'
+    +     'withFailureHandler:function(cb){failureCb=cb;return proxy;},'
+    +     'withUserObject:function(){return proxy;}'
+    +   '};'
+    +   'var proxy=new Proxy(runner,{get:function(t,p){'
+    +     'if(p in t)return t[p];'
+    +     'return function(){'
+    +       'var args=[].slice.call(arguments);'
+    +       'setTimeout(function(){'
+    +         'var s=successCb,f=failureCb;successCb=null;failureCb=null;'
+    +         'try {'
+    +           'var res;'
+    +           'if (typeof handleRequest === "function") {'
+    +             'res = handleRequest(p, args[0] ? JSON.stringify(args[0]) : undefined);'
+    +           '} else { res = {success:true,data:{},site:{}}; }'
+    +           'if(s){try{s(res);}catch(e){console.warn("[preview]",e);}}'
+    +         '} catch(err) {'
+    +           'if(f){try{f(err);}catch(e){console.warn("[preview]",e);}}'
+    +           'else console.warn("[preview error]", err);'
+    +         '}'
+    +       '},60);'
+    +     '};'
+    +   '}});'
+    +   'return proxy;'
+    + '}'
+    + 'window.google={script:{get run(){return makeRunner();}}};'
+    
+    + 'window.alert=function(m){console.log("[preview alert]",m);};'
+    + 'window.__PREVIEW__=true;'
+    + '} catch(e) { console.error("GAS Shim failed", e); }'
+    + '})();' + END_TAG;
+
+  var lower=html.toLowerCase(),headEnd=lower.indexOf('</head>');
+  if(headEnd>-1)return html.slice(0,headEnd)+shim+html.slice(headEnd);
+  return shim+html;
+}
+
+$('#bpreview').onclick=function(){
+  var name=$('#pv-file').value;
+  var f=getF(name);
+  if(!f){toast('HTML file select karo');return;}
+  var srcdoc=buildPreviewHtml(f.text);
+  var fr=$('#pv-frame');
+  fr.srcdoc=srcdoc;
+  $('#pv-status').innerHTML='<span class="ok">✓ Loaded '+esc(name)+'</span> — checking for code.gs & data…';
+};
+$('#bpreviewnew').onclick=function(){
+  var name=$('#pv-file').value;
+  var f=getF(name);
+  if(!f){toast('HTML file select karo');return;}
+  var w=window.open('','_blank');
+  if(w){w.document.write(buildPreviewHtml(f.text));w.document.close();}
+};
+
+refresh();
+</script>
+</body>
+</html>
