@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Code Packer – AI Ready + Find/Replace</title>
-<!-- SheetJS for Excel/CSV Parsing -->
+<title>Code Packer Pro – AI + Editor + Preview</title>
+<!-- SheetJS (Excel/CSV) & JSZip (Project Zip) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#1b1f24;--mut:#667085;--bd:#d9dde3;--ac:#2563eb;--acx:#fff;--ok:#16a34a;--er:#dc2626;--code:#f1f3f6}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#14161a;--card:#1d2026;--tx:#e8eaed;--mut:#98a2b3;--bd:#333842;--ac:#5b8def;--acx:#0b1220;--ok:#4ade80;--er:#f87171;--code:#12141a}}
@@ -14,7 +15,6 @@ body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,Sego
 .w{max-width:1100px;margin:0 auto;padding:12px}
 h1{font-size:18px;margin:0 0 10px;font-weight:700}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:10px}
-/* TINY DROPZONE */
 .drop{border:1px dashed var(--bd);border-radius:7px;padding:8px 12px;text-align:center;color:var(--mut);cursor:pointer;font-size:12px;display:inline-block;width:100%;transition:0.2s}
 .drop.on{border-color:var(--ac);color:var(--ac);background:rgba(37,99,235,0.05)}
 button,select,input[type=number]{font:inherit}
@@ -42,19 +42,22 @@ textarea{font:12px/1.4 ui-monospace,Consolas,monospace;min-height:120px;resize:v
 .qbar button{font-size:11px;padding:2px 8px;background:transparent;color:var(--tx);border:1px solid var(--bd)}
 details>summary{cursor:pointer;padding:8px 10px;background:var(--code);border-radius:7px;font-weight:700;font-size:13px;user-select:none}
 details[open]>summary{margin-bottom:10px}
-/* FULLSCREEN PREVIEW */
 #pv-frame{width:100%;height:640px;border:1px solid var(--bd);border-radius:8px;background:#fff;transition:all 0.2s}
 #pv-frame.fs{position:fixed;top:0;left:0;width:100vw;height:100vh;z-index:999999;border-radius:0;border:none}
-/* Floating Exit Button */
 #fs-exit{display:none;position:fixed;top:20px;right:20px;z-index:1000000;background:#dc2626;color:#fff;border-radius:50%;width:44px;height:44px;font-size:20px;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.5);cursor:pointer;border:none;}
+.patch-item{padding:8px;border-radius:6px;margin-bottom:6px;font-size:12px;cursor:pointer;border:1px solid transparent;transition:0.2s}
+.patch-success{background:rgba(22,163,74,0.1);border-color:rgba(22,163,74,0.3);color:var(--ok)}
+.patch-fail{background:rgba(220,38,38,0.1);border-color:rgba(220,38,38,0.3);color:var(--er)}
+.patch-fail:hover{background:rgba(220,38,38,0.15);border-color:var(--er)}
+.editor-area{width:100%;height:60vh;background:#1e1e1e;color:#d4d4d4;font-family:monospace;padding:10px;border-radius:7px;border:1px solid #333;}
 </style>
 </head>
 <body>
 <div class="w">
   <div class="row" style="justify-content:space-between;margin-bottom:10px;">
-    <h1 style="margin:0;">🧩 Code Packer</h1>
-    <div id="drop" class="drop" style="width:auto;padding:6px 12px;">📂 Import Code / Data Files</div>
-    <input type="file" id="fi" multiple hidden accept=".txt,.js,.gs,.html,.csv,.xlsx">
+    <h1 style="margin:0;">🧩 Code Packer Pro</h1>
+    <div id="drop" class="drop" style="width:auto;padding:6px 12px;">📂 Import Files / .zip</div>
+    <input type="file" id="fi" multiple hidden accept=".txt,.js,.gs,.html,.csv,.xlsx,.zip">
   </div>
 
   <div id="chips" style="margin-bottom:10px;"></div>
@@ -74,8 +77,18 @@ details[open]>summary{margin-bottom:10px}
       <button id="bpack">Generate</button>
       <button class="s" id="bdlpack" disabled>Download</button>
     </div>
-    <div id="pfiles" class="row mut" style="font-size:11px;"></div>
+    <div id="pack-status" style="margin:6px 0; font-size:12px; font-weight:bold;"></div>
     <div id="pout"></div>
+  </div>
+
+  <!-- EDITOR -->
+  <div class="pane card" id="p-edit">
+    <b>📝 Code Editor</b>
+    <div class="row">
+      <select id="edit-file" onchange="loadEditor()" style="max-width:300px;"></select>
+      <button id="bsave-edit" style="background:var(--ok);">💾 Save Changes</button>
+    </div>
+    <textarea id="edit-area" class="editor-area" spellcheck="false"></textarea>
   </div>
 
   <!-- MAP -->
@@ -101,10 +114,23 @@ details[open]>summary{margin-bottom:10px}
     <textarea id="eout" style="min-height:240px" readonly></textarea>
   </div>
 
-  <!-- FIND REPLACE -->
+  <!-- FIND REPLACE / AI PATCH -->
   <div class="pane card" id="p-fr">
-    <b>✏️ Find & Replace</b>
-    <details style="margin-bottom:14px;">
+    <b>🤖 Bulk AI Patch Apply</b>
+    <p class="mut" style="font-size:12px; margin-bottom:8px;">Paste the <b>entire AI response</b> below. The tool will auto-extract all patches, apply them, and give you a report.</p>
+    
+    <div id="qbar-patch"></div>
+    <textarea id="patch" placeholder="Paste the full AI response here (including markdown blocks)…" style="min-height:180px;"></textarea>
+    
+    <div class="row" style="margin-top:10px;">
+      <label><input type="checkbox" id="pfirst"> Auto-replace if multiple matches</label>
+      <button id="bsmart" style="background:linear-gradient(135deg,#16a34a,#22c55e); font-weight:700;">⚡ Scan & Apply All Patches</button>
+      <button class="s" id="bclear-patches" onclick="document.getElementById('patch').value=''; document.getElementById('pst').innerHTML='';">Clear</button>
+    </div>
+
+    <div id="pst" style="margin-top:12px; display:flex; flex-direction:column; gap:4px;"></div>
+
+    <details style="margin-top:16px;">
       <summary>⚙️ Manual Find & Replace</summary>
       <div class="row"><select id="frf" style="max-width:300px"></select></div>
       <div id="qbar-ff"></div>
@@ -124,16 +150,6 @@ details[open]>summary{margin-bottom:10px}
       <div class="m" id="frlist" style="display:none"></div>
     </details>
 
-    <b>🤖 AI Patch</b>
-    <p class="mut" style="font-size:12px;">Paste patch here.</p>
-    <div id="qbar-patch"></div>
-    <textarea id="patch" placeholder="FILE: name&#10;<<<<<<< FIND…"></textarea>
-    <div class="row">
-      <label><input type="checkbox" id="pfirst"> First match only</label>
-      <button id="bsmart" style="background:linear-gradient(135deg,#16a34a,#22c55e);">⚡ Paste & Apply</button>
-      <button class="s" id="bpatch">Apply manually</button>
-    </div>
-    <div id="pst" style="font-size:13px;margin-top:8px;"></div>
     <b>📜 History</b>
     <div class="m" id="hist" style="max-height:200px;margin-top:6px;"></div>
   </div>
@@ -142,11 +158,10 @@ details[open]>summary{margin-bottom:10px}
   <div class="pane card" id="p-preview">
     <b>🖥️ Live Preview + Mock Data</b>
     
-    <!-- NEW: Dedicated CSV/XLSX Upload Button for Preview -->
     <div style="background:rgba(37,99,235,0.05);border:1px solid var(--ac);border-radius:7px;padding:10px;margin:10px 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
       <div>
         <div style="font-weight:700;font-size:13px;color:var(--ac);">📊 Data Injector</div>
-        <div class="mut" style="font-size:11px;">Upload CSV/XLSX to load real data into the mock Google Sheet.</div>
+        <div class="mut" style="font-size:11px;">Upload CSV/XLSX to load real data.</div>
       </div>
       <button class="s" onclick="document.getElementById('fi-data').click()" style="border-color:var(--ac);color:var(--ac);font-weight:700;">Upload Data File</button>
       <input type="file" id="fi-data" multiple accept=".csv,.xlsx" hidden>
@@ -156,7 +171,8 @@ details[open]>summary{margin-bottom:10px}
       <select id="pv-file" style="max-width:200px"></select>
       <button id="bpreview">Load Preview</button>
       <button class="s" id="bpreviewnew">New Tab</button>
-      <button class="s" id="bfullscreen" style="margin-left:auto;border-color:var(--ac);color:var(--ac);">⛶ Full Screen</button>
+      <button class="s" id="binspect" style="border-color:#F59E0B;color:#F59E0B;margin-left:auto;">🔍 Inspect Data</button>
+      <button class="s" id="bfullscreen" style="border-color:var(--ac);color:var(--ac);">⛶ Full Screen</button>
     </div>
     <div class="mut" id="pv-status" style="font-size:12px;margin:4px 0;"></div>
     <iframe id="pv-frame"></iframe>
@@ -165,21 +181,23 @@ details[open]>summary{margin-bottom:10px}
   <!-- EXPORT -->
   <div class="pane card" id="p-ex">
     <b>💾 Export Files</b>
-    <p class="mut" style="font-size:12px;">Page band karne se pehle download kar lo.</p>
-    <div id="exl"></div>
+    <p class="mut" style="font-size:12px;">Download individual files or the whole project as a ZIP.</p>
+    <div class="row">
+      <button id="bexportzip" style="background:var(--ok); font-weight:700;">📦 Download Project as .ZIP</button>
+    </div>
+    <div id="exl" style="margin-top:10px;"></div>
     <div class="row"><button id="bdlall" class="s">Download Combined .txt</button></div>
   </div>
 
   <div id="toast" class="mut" style="position:fixed;bottom:14px;right:14px;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;display:none;z-index:99999;box-shadow:0 4px 12px rgba(0,0,0,.15)"></div>
 </div>
 
-<!-- FLOATING EXIT BUTTON FOR FULL SCREEN -->
 <button id="fs-exit" title="Exit Full Screen">✖</button>
 
 <script>
 var $=function(s){return document.querySelector(s)};
 var files=[],undo=[],redo=[],hist=[],pfOff={};
-var mockSheetData = {}; // Will hold CSV/XLSX data mapped by Sheet Name
+var mockSheetData = {};
 
 function esc(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
 function toast(t){var e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none'},2200)}
@@ -192,7 +210,7 @@ function lines(t){return t.split(/\r?\n/)}
 function getF(n){return files.filter(function(f){return f.name===n})[0]}
 
 /* tabs */
-var T=[['pack','📦 Pack'],['map','🗺 Map'],['ext','🔍 Extract'],['fr','✏️ Find/Replace'],['preview','🖥️ Preview'],['ex','💾 Export']];
+var T=[['pack','📦 Pack'],['edit','📝 Editor'],['map','🗺 Map'],['ext','🔍 Extract'],['fr','🤖 AI Patch'],['preview','🖥️ Preview'],['ex','💾 Export']];
 $('#tabs').innerHTML=T.map(function(t){return '<button data-t="'+t[0]+'">'+t[1]+'</button>'}).join('');
 $('#tabs').onclick=function(e){var t=e.target.dataset.t;if(t)show(t)};
 function show(t){T.forEach(function(x){$('#p-'+x[0]).classList.toggle('on',x[0]===t)});[].forEach.call($('#tabs').children,function(b){b.classList.toggle('on',b.dataset.t===t)})}
@@ -207,29 +225,42 @@ fiData.onchange=function(){load(fiData.files);fiData.value=''};
 drop.addEventListener('drop',function(e){load(e.dataTransfer.files)});
 fi.onchange=function(){load(fi.files);fi.value=''};
 
-// Load function handles both Code and CSV/XLSX
 function load(list){
   [].forEach.call(list,function(f){
     var isSheet = /\.(csv|xlsx)$/i.test(f.name);
+    var isZip = /\.zip$/i.test(f.name);
     var r=new FileReader();
     
-    if (isSheet) {
+    if (isZip) {
+      r.onload=function(e){
+        var zip = new JSZip();
+        zip.loadAsync(e.target.result).then(function(zippedFiles){
+          var count=0;
+          zippedFiles.forEach(function(path, file){
+            if(!file.dir && /\.(gs|html|js|json|txt)$/i.test(path) && path.indexOf('__MACOSX') === -1){
+              file.async('string').then(function(content){
+                var ex=getF(path);
+                if(ex){ex.text=ex.orig=content}else files.push({name:path,text:content,orig:content});
+                count++;
+                if(count % 5 === 0) refresh();
+              });
+            }
+          }).then(function(){ setTimeout(refresh, 500); toast('ZIP Extracted ✓'); });
+        }).catch(function(err){ toast('ZIP Error: ' + err.message); });
+      };
+      r.readAsArrayBuffer(f);
+    } else if (isSheet) {
       r.onload=function(e){
         try {
           var data = new Uint8Array(e.target.result);
           var workbook = XLSX.read(data, {type: 'array'});
-          var sheetName = f.name.replace(/\.[^/.]+$/, ""); // Remove extension
-          
-          // Get first sheet's data as 2D array
+          var sheetName = f.name.replace(/\.[^/.]+$/, "");
           var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
           var jsonArr = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
-          
           mockSheetData[sheetName] = jsonArr;
-          toast('Data loaded for sheet: ' + sheetName);
+          toast('Data loaded: ' + sheetName);
           refresh();
-        } catch(err) {
-          toast('Error reading file: ' + err.message);
-        }
+        } catch(err) { toast('Error: ' + err.message); }
       };
       r.readAsArrayBuffer(f);
     } else {
@@ -248,41 +279,70 @@ function refresh(){
   $('#chips').innerHTML=files.map(function(f,i){
     return '<span class="chip">'+esc(f.name)+' · '+lines(f.text).length+' lines'+(f.text!==f.orig?' <span class="mod">● modified</span>':'')+' <b data-i="'+i+'" title="remove">✕</b></span>';
   }).join('') + Object.keys(mockSheetData).map(function(name){
-    return '<span class="chip" style="border-color:var(--ok);"><span style="color:var(--ok);">📊</span> Data: '+esc(name)+' <b data-sheet="'+esc(name)+'" title="remove">✕</b></span>';
+    return '<span class="chip" style="border-color:var(--ok);"><span style="color:var(--ok);">📊</span> '+esc(name)+' <b data-sheet="'+esc(name)+'" title="remove">✕</b></span>';
   }).join('');
   
   var opts=files.map(function(f){return '<option>'+esc(f.name)+'</option>'}).join('');
   var cur=$('#frf').value;
-  $('#frf').innerHTML=opts+(files.length>1?'<option value="__all">— Sab files —</option>':'');
+  $('#frf').innerHTML=opts+(files.length>1?'<option value="__all">— All files —</option>':'');
   if(cur)$('#frf').value=cur;
   
-  var htmlFiles = files.filter(function(f){
-    return /\.(html|htm)$/i.test(f.name) || /<html|<!DOCTYPE|<body|<head/i.test(f.text);
-  });
+  $('#edit-file').innerHTML = opts;
   
+  var htmlFiles = files.filter(function(f){ return /\.(html|htm)$/i.test(f.name) || /<html|<!DOCTYPE|<body|<head/i.test(f.text); });
   var pvOpts = htmlFiles.map(function(f){return '<option>'+esc(f.name)+'</option>'}).join('');
-  $('#pv-file').innerHTML = pvOpts || '<option value="">(koi HTML file nahi mili)</option>';
+  $('#pv-file').innerHTML = pvOpts || '<option value="">(no HTML found)</option>';
   
-  $('#pfiles').innerHTML=files.length?'Files: '+files.map(function(f,i){return '<label><input type="checkbox" data-pf="'+i+'"'+(pfOff[f.name]?'':' checked')+'> '+esc(f.name)+'</label>'}).join(' '):'';
   $('#exl').innerHTML=files.map(function(f,i){
-    return '<div class="part"><span>'+esc(f.name)+' <span class="mut">('+f.text.length+' chars)</span>'+(f.text!==f.orig?' <span class="mod">● modified</span>':'')+'</span><button class="s" data-d="'+i+'">Download</button><button class="s" data-c="'+i+'">Copy</button>'+(f.text!==f.orig?'<button class="s" data-r="'+i+'">Reset original</button>':'')+'</div>';
-  }).join('')||'<span class="mut">Koi file nahi.</span>';
+    return '<div class="part"><span>'+esc(f.name)+' <span class="mut">('+f.text.length+' chars)</span>'+(f.text!==f.orig?' <span class="mod">● modified</span>':'')+'</span><button class="s" data-d="'+i+'">Download</button><button class="s" data-c="'+i+'">Copy</button>'+(f.text!==f.orig?'<button class="s" data-r="'+i+'">Reset</button>':'')+'</div>';
+  }).join('')||'<span class="mut">No files.</span>';
   showHist();
 }
-$('#pfiles').onchange=function(e){var i=e.target.dataset.pf;if(i!=null)pfOff[files[i].name]=!e.target.checked};
 $('#chips').onclick=function(e){
-  var i=e.target.dataset.i;
-  if(i!=null){files.splice(+i,1);refresh()}
-  var sh=e.target.dataset.sheet;
-  if(sh!=null){delete mockSheetData[sh];refresh()}
+  var i=e.target.dataset.i; if(i!=null){files.splice(+i,1);refresh()}
+  var sh=e.target.dataset.sheet; if(sh!=null){delete mockSheetData[sh];refresh()}
 };
 $('#exl').onclick=function(e){
   var d=e.target.dataset;
   if(d.d!=null)dl(files[d.d].name,files[d.d].text);
   if(d.c!=null)copy(files[d.c].text);
-  if(d.r!=null){if(confirm('Original par wapas? (sab changes hat jayenge)')){push([{name:files[d.r].name,prev:files[d.r].text}],'Reset to original', '• '+files[d.r].name+': full reset');files[d.r].text=files[d.r].orig;refresh()}}
+  if(d.r!=null){if(confirm('Reset to original?')){push([{name:files[d.r].name,prev:files[d.r].text}],'Reset');files[d.r].text=files[d.r].orig;refresh()}}
 };
 $('#bdlall').onclick=function(){dl('all-files.txt',files.map(function(f){return '=== FILE: '+f.name+' ===\n'+f.text}).join('\n\n'))};
+
+/* ZIP Export */
+$('#bexportzip').onclick=function(){
+  if(!files.length) return toast('No files to export');
+  var zip = new JSZip();
+  files.forEach(function(f){ zip.file(f.name, f.text); });
+  zip.generateAsync({type:"blob"}).then(function(content) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(content);
+    a.download = 'gas-project-' + new Date().toISOString().slice(0,10) + '.zip';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast('ZIP Downloaded ✓');
+  });
+};
+
+/* EDITOR LOGIC */
+function loadEditor(){
+  var name=$('#edit-file').value;
+  var f=getF(name);
+  if(f) $('#edit-area').value = f.text;
+}
+$('#bsave-edit').onclick=function(){
+  var name=$('#edit-file').value;
+  var f=getF(name);
+  if(f){
+    push([{name:name, prev:f.text}], 'Manual Edit');
+    f.text = $('#edit-area').value;
+    refresh();
+    toast('File Saved ✓');
+  }
+};
+$('#edit-file').onchange=loadEditor;
 
 /* function detection */
 var RX=[
@@ -321,14 +381,17 @@ function bodyEnd(L,s){
   }
   return s;
 }
-function buildMap(){
-  return files.map(function(f){
+
+function buildMap(fileList){
+  fileList = fileList || files;
+  return fileList.map(function(f){
     var d=detect(f);
-    return '## '+f.name+' ('+lines(f.text).length+' lines)\n'+(d.map(function(x){return '  L'+x.line+'  ['+x.type+'] '+x.name}).join('\n')||'  (kuch detect nahi hua)');
+    return '## '+f.name+' ('+lines(f.text).length+' lines)\n'+(d.map(function(x){return '  L'+x.line+'  ['+x.type+'] '+x.name}).join('\n')||'  (none)');
   }).join('\n\n');
 }
-function buildRich(){
-  return files.map(function(f){
+function buildRich(fileList){
+  fileList = fileList || files;
+  return fileList.map(function(f){
     var L=lines(f.text),d=detect(f);
     return '## '+f.name+' ('+L.length+' lines, '+f.text.length+' chars)\n'+d.map(function(x){
       var sg=L[x.line-1].trim().replace(/\s+/g,' ').slice(0,110),e='';
@@ -337,10 +400,11 @@ function buildRich(){
     }).join('\n');
   }).join('\n\n');
 }
-function buildBridge(){
+function buildBridge(fileList){
+  fileList = fileList || files;
   var A={},R={};
   function ent(k){return A[k]||(A[k]={c:[],s:null})}
-  files.forEach(function(f){lines(f.text).forEach(function(l,i){
+  fileList.forEach(function(f){lines(f.text).forEach(function(l,i){
     var ref=f.name+':'+(i+1),m,r=/callBackend\s*\(\s*['"]([\w$]+)['"]/g;
     while((m=r.exec(l)))ent(m[1]).c.push(ref);
     var d=l.match(/action\s*===?\s*['"]([\w$]+)['"][^\n]*?return\s+([\w$.]+)\s*\(/);
@@ -359,8 +423,8 @@ function buildBridge(){
 $('#bmap').onclick=function(){$('#mout').value=buildMap()};
 $('#bcmap').onclick=function(){if(!$('#mout').value)$('#mout').value=buildMap();copy($('#mout').value)};
 
-/* pack */
-function instrLite(n){
+/* pack logic */
+function instrLite(n, fileListStr){
 return '=== INSTRUCTIONS FOR AI (READ FIRST) ===\n'+
 'This is a LARGE Google Apps Script web-app. I am NOT sending the full code (too big). I am sending only a CODE INDEX in '+n+' part(s) [PART i/'+n+'].\n'+
 '1. Do NOT answer until I say "ALL PARTS SENT". After each part reply only: "Received i/'+n+'".\n'+
@@ -372,29 +436,96 @@ return '=== INSTRUCTIONS FOR AI (READ FIRST) ===\n'+
 '     any text                   -> matching lines with context\n'+
 '5. For changes, reply ONLY in this patch format:\n'+
 'FILE: fileName\n<<<<<<< FIND\n(exact existing code)\n=======\n(new code)\n>>>>>>> REPLACE\n'+
+'=== FILES INCLUDED IN THIS PACK ===\n'+fileListStr+'\n'+
 '=== END INSTRUCTIONS ===\n';
 }
-function instr(n){
+function instr(n, fileListStr){
 return '=== INSTRUCTIONS FOR AI (READ FIRST) ===\n'+
 'Codebase split into '+n+' part(s). Each part is [PART i/'+n+'].\n'+
 '1. Do NOT answer until I say "ALL PARTS SENT". Reply only "Received i/'+n+'".\n'+
 '2. Lines shown as "NNN| code".\n'+
 '3. Ask keywords for exact code (fn:name / file:START-END / text).\n'+
 '4. Reply ONLY in FIND/REPLACE patch format.\n'+
+'=== FILES INCLUDED IN THIS PACK ===\n'+fileListStr+'\n'+
 '=== END INSTRUCTIONS ===\n';
 }
+
 var packParts=[];
 $('#bpack').onclick=function(){
-  if(!files.length)return toast('Pehle files import karo');
+  if(!files.length) return toast('Pehle files import karo');
+  promptPackGeneration();
+};
+
+function promptPackGeneration() {
+    var modal = document.getElementById('_packModal');
+    if(modal) modal.remove();
+
+    var ov = document.createElement('div');
+    ov.id = '_packModal';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+    var filesHtml = files.map(function(f, i){
+        var ext = f.name.split('.').pop().toLowerCase();
+        var icon = ext === 'gs' ? '⚙️' : ext === 'html' ? '🌐' : ext === 'csv' || ext === 'xlsx' ? '📊' : '📄';
+        var checked = pfOff[f.name] ? '' : 'checked';
+        
+        return '<label style="display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--bd);border-radius:7px;cursor:pointer;margin-bottom:6px;">' +
+               '<input type="checkbox" class="pack-file-chk" data-name="'+esc(f.name)+'" '+checked+' style="width:16px;height:16px;">' +
+               '<div style="flex:1;"><b>'+icon+' '+esc(f.name)+'</b> <span class="mut" style="font-size:11px;">('+lines(f.text).length+' lines)</span></div>' +
+               '</label>';
+    }).join('');
+
+    ov.innerHTML = '<div style="background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:16px;width:min(500px,100%);max-height:85vh;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.3);">'+
+        '<div style="font-weight:700;font-size:15px;">📦 Select Files for AI Pack</div>'+
+        '<div class="mut" style="font-size:12px;">Uncheck files you do NOT want to send to the AI.</div>'+
+        '<div style="display:flex;gap:8px;margin-bottom:6px;">' +
+            '<button class="s" onclick="document.querySelectorAll(\'.pack-file-chk\').forEach(c=>c.checked=true)">Select All</button>' +
+            '<button class="s" onclick="document.querySelectorAll(\'.pack-file-chk\').forEach(c=>c.checked=false)">Deselect All</button>' +
+        '</div>'+
+        '<div style="overflow-y:auto; flex:1; max-height:50vh;">'+filesHtml+'</div>'+
+        '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">'+
+            '<button class="s" onclick="document.getElementById(\'_packModal\').remove()">Cancel</button>'+
+            '<button class="btn btn-primary" onclick="startPackGeneration()" style="background:var(--ac);">🚀 Generate Pack</button>'+
+        '</div>'+
+    '</div>';
+    document.body.appendChild(ov);
+}
+
+function startPackGeneration() {
+    var chks = document.querySelectorAll('.pack-file-chk');
+    chks.forEach(function(chk){
+        var name = chk.dataset.name;
+        pfOff[name] = !chk.checked;
+    });
+    var modal = document.getElementById('_packModal');
+    if(modal) modal.remove();
+    
+    executePackGeneration();
+}
+
+function executePackGeneration() {
   var lite=$('#pmode').value==='lite',ln=$('#pln').checked,size=Math.max(3000,+$('#psize').value||28000),body=[];
-  if(lite)body=(buildRich()+'\n\n=== ACTION BRIDGE ===\n'+buildBridge()).split('\n');
-  else files.filter(function(f){return !pfOff[f.name]}).forEach(function(f){
-    var L=lines(f.text),w=String(L.length).length;
-    body.push('\n===== FILE: '+f.name+' ('+L.length+' lines) =====');
-    L.forEach(function(l,i){body.push(ln?(('       '+(i+1)).slice(-w)+'| '+l):l)});
-    body.push('===== END FILE: '+f.name+' =====');
-  });
-  var head=(!lite&&$('#pmap').checked?'=== FUNCTION MAP ===\n'+buildMap()+'\n=== END MAP ===\n':'');
+  
+  var activeFiles = files.filter(function(f){ return !pfOff[f.name]; });
+  if(!activeFiles.length) {
+    $('#pack-status').innerHTML = '<span class="er">⚠️ No files selected. Pack not generated.</span>';
+    return toast('No files selected!');
+  }
+
+  var fileListStr = activeFiles.map(function(f){ return f.name; }).join('\n');
+  
+  if(lite){
+    body=(buildRich(activeFiles)+'\n\n=== ACTION BRIDGE ===\n'+buildBridge(activeFiles)).split('\n');
+  } else {
+    activeFiles.forEach(function(f){
+      var L=lines(f.text),w=String(L.length).length;
+      body.push('\n===== FILE: '+f.name+' ('+L.length+' lines) =====');
+      L.forEach(function(l,i){body.push(ln?(('       '+(i+1)).slice(-w)+'| '+l):l)});
+      body.push('===== END FILE: '+f.name+' =====');
+    });
+  }
+
+  var head=(!lite&&$('#pmap').checked?'=== FUNCTION MAP ===\n'+buildMap(activeFiles)+'\n=== END MAP ===\n':'');
   var chunks=[],cur=[],len=0,reserve=($('#pins').checked?2200:0)+head.length+300;
   var lim=size;
   body.forEach(function(l){
@@ -404,15 +535,19 @@ $('#bpack').onclick=function(){
   });
   if(cur.length)chunks.push(cur.join('\n'));
   var n=chunks.length;
+  
   packParts=chunks.map(function(c,i){
     var t='[PART '+(i+1)+'/'+n+']\n';
-    if(i===0){if($('#pins').checked)t+=(lite?instrLite(n):instr(n))+'\n';t+=head+'\n'}
+    if(i===0){if($('#pins').checked)t+=(lite?instrLite(n, fileListStr):instr(n, fileListStr))+'\n';t+=head+'\n'}
     t+=c+'\n[END PART '+(i+1)+'/'+n+']'+(i===n-1?'\nALL PARTS SENT.':'\n(Reply only: "Received '+(i+1)+'/'+n+'")');
     return t;
   });
+  
+  $('#pack-status').innerHTML = '<span class="ok">✅ Pack generated based on '+activeFiles.length+' selected files.</span>';
   $('#pout').innerHTML=packParts.map(function(p,i){return '<div class="part"><span>Part '+(i+1)+'/'+n+' <span class="mut">· '+p.length+' chars</span></span><button data-p="'+i+'">Copy</button></div>'}).join('');
   $('#bdlpack').disabled=false;
-};
+}
+
 $('#pout').onclick=function(e){var i=e.target.dataset.p;if(i!=null)copy(packParts[i])};
 $('#bdlpack').onclick=function(){dl('ai-pack.txt',packParts.join('\n\n'))};
 
@@ -514,74 +649,143 @@ function showHist(){
   }).join('\n\n') || '(empty)';
 }
 
-/* patch apply */
+/* SMART AI PATCH LOGIC */
 function _doApplyPatch(){
-  var src=$('#patch').value.replace(/\r\n/g,'\n');
-  if(!src.trim()){toast('Patch textarea khali hai');return;}
-  var re=/(?:FILE:\s*(.+?)\s*\n)?<{5,9}\s*FIND\s*\n([\s\S]*?)\n={5,9}\n([\s\S]*?)\n?>{5,9}\s*REPLACE/g;
-  var m,res=[],g={},n=0,sel=$('#frf').value,details=[];
-  while((m=re.exec(src))){
+  var rawSrc = $('#patch').value;
+  if(!rawSrc.trim()){toast('Patch textarea khali hai');return;}
+  
+  var src = rawSrc.replace(/```[a-z]*\n/gi, '').replace(/```/g, '');
+  var re = /(?:FILE:\s*([^\n\r]+))?\s*<{5,9}\s*FIND\s*\r?\n([\s\S]*?)\r?\n={5,9}\r?\n([\s\S]*?)\r?\n?>{5,9}\s*REPLACE/g;
+  var m, n=0, sel=$('#frf').value;
+  var resultsHtml = [];
+  var successCount = 0, failCount = 0;
+  var g = {}; 
+  
+  while((m = re.exec(src)) !== null){
     n++;
-    var fname=m[1]?m[1].trim():(sel&&sel!=='__all'?sel:(files[0]&&files[0].name));
-    var f=getF(fname),find=m[2],rep=m[3];
+    var fname = m[1] ? m[1].trim() : (sel && sel!=='__all' ? sel : (files[0] && files[0].name));
+    var f = getF(fname);
+    var findStr = m[2];
+    var repStr = m[3];
+    
     if(!f){
-      res.push('<span class="er">#'+n+' file nahi mili: '+esc(fname||'?')+'</span>');
-      details.push('#'+n+' ✗ file not found: '+(fname||'?'));
+      failCount++;
+      resultsHtml.push('<div class="patch-item patch-fail">❌ <b>#'+n+'</b> FILE NOT FOUND: '+esc(fname)+'</div>');
       continue;
     }
-    var cnt=f.text.split(find).length-1;
-    var usedFuzzy=false, applied=false, startLine=0;
-    if(cnt>1 && !$('#pfirst').checked){
-      res.push('<span class="er">#'+n+' '+cnt+' jagah mila – ambiguous, skip ('+esc(f.name)+')</span>');
-      details.push('#'+n+' ✗ ambiguous ('+cnt+'× match) in '+f.name);
+    
+    var cnt = f.text.split(findStr).length - 1;
+    var usedFuzzy = false, applied = false, startLine = 0;
+    
+    if(cnt > 1 && !$('#pfirst').checked){
+      failCount++;
+      resultsHtml.push('<div class="patch-item patch-fail">⚠️ <b>#'+n+'</b> AMBIGUOUS ('+cnt+'x) in '+esc(f.name)+'</div>');
       continue;
     }
-    if(cnt>0){
-      if(!g[f.name])g[f.name]=f.text;
-      var i0=f.text.indexOf(find);
-      startLine=f.text.slice(0,i0).split('\n').length;
-      f.text=f.text.slice(0,i0)+rep+f.text.slice(i0+find.length);
-      applied=true;
+    
+    if(cnt > 0){
+      if(!g[f.name]) g[f.name] = f.text;
+      var i0 = f.text.indexOf(findStr);
+      startLine = f.text.slice(0, i0).split('\n').length;
+      f.text = f.text.slice(0, i0) + repStr + f.text.slice(i0 + findStr.length);
+      applied = true;
     } else {
-      var fz=_fuzzyFind(f.text, find);
+      var fz = _advancedFuzzyFind(f.text, findStr);
       if(fz){
-        if(!g[f.name])g[f.name]=f.text;
-        startLine=f.text.slice(0,fz.start).split('\n').length;
-        f.text=f.text.slice(0,fz.start)+rep+f.text.slice(fz.start+fz.len);
-        applied=true;usedFuzzy=true;
+        if(!g[f.name]) g[f.name] = f.text;
+        startLine = f.text.slice(0, fz.start).split('\n').length;
+        f.text = f.text.slice(0, fz.start) + repStr + f.text.slice(fz.start + fz.len);
+        applied = true; usedFuzzy = true;
       }
     }
-    if(!applied){
-      res.push('<span class="er">#'+n+' FIND text nahi mila ('+esc(f.name)+')'+_patchHint(f.text, find)+'</span>');
-      var firstLine=(find.split('\n').filter(function(l){return l.trim()})[0]||'').trim().slice(0,50);
-      details.push('#'+n+' ✗ not matched in '+f.name+' :: "'+firstLine+'"');
-      continue;
+    
+    if(applied){
+      successCount++;
+      var tag = usedFuzzy ? ' <span style="font-size:10px;opacity:0.7;background:#facc15;color:#000;padding:1px 4px;border-radius:3px;">[Auto-Fixed]</span>' : '';
+      resultsHtml.push('<div class="patch-item patch-success">✅ <b>#'+n+'</b> APPLIED in '+esc(f.name)+' (L'+startLine+')'+tag+'</div>');
+    } else {
+      failCount++;
+      var feedback = _generateAIFeedback(f.name, findStr, f.text);
+      window['_aiFeedback_'+n] = feedback;
+      resultsHtml.push('<div class="patch-item patch-fail" onclick="copy(window[\'_aiFeedback_'+n+'\'])" title="Click to copy AI instructions">❌ <b>#'+n+'</b> NOT FOUND in '+esc(f.name)+'<br><span style="font-size:11px;margin-top:4px;display:inline-block;">Click to copy AI fix instructions.</span></div>');
     }
-    var firstFindLine=(find.split('\n').filter(function(l){return l.trim()})[0]||'').trim().slice(0,60);
-    res.push('<span class="ok">#'+n+' applied ('+esc(f.name)+' L'+startLine+')'+(usedFuzzy?' <span class="mut">[fuzzy]</span>':'')+'</span>');
-    details.push('#'+n+' ✓ '+f.name+' @ L'+startLine+(usedFuzzy?' [fuzzy]':'')+' :: "'+firstFindLine+'"');
   }
-  if(!n){res.push('<span class="er">Koi FIND/REPLACE block nahi mila.</span>');details.push('✗ no blocks parsed');}
-  var gr=Object.keys(g).map(function(k){return {name:k,prev:g[k]}});
-  var okCount=res.filter(function(x){return x.indexOf('class="ok"')>-1}).length;
-  if(gr.length)push(gr,'AI patch ('+gr.length+' file, '+okCount+'/'+n+' block)',details.join('\n'));
-  $('#pst').innerHTML=res.join('<br>');refresh();
+  
+  if(n === 0){
+    $('#pst').innerHTML = '<div class="patch-item patch-fail">❌ No valid FIND/REPLACE blocks found in the text.</div>';
+    return;
+  }
+  
+  var gr = Object.keys(g).map(function(k){ return {name:k, prev:g[k]}; });
+  if(gr.length > 0) push(gr, 'Bulk AI Patch ('+successCount+' applied)', 'Processed '+n+' patches');
+  
+  var summary = '<div style="font-weight:700;margin-bottom:8px;font-size:14px;">Scanned <b>'+n+'</b> patches → <span class="ok">'+successCount+' Applied</span>, <span class="er">'+failCount+' Failed</span></div>';
+  $('#pst').innerHTML = summary + resultsHtml.join('');
+  
+  if(failCount === 0) toast('All '+successCount+' patches applied! ✓');
+  else toast(successCount+' applied, '+failCount+' failed. Click red items for AI instructions.');
+  
+  refresh();
 }
-$('#bpatch').onclick=_doApplyPatch;
-$('#bsmart').onclick=function(){
-  if(navigator.clipboard && navigator.clipboard.readText){
-    navigator.clipboard.readText().then(function(txt){
-      if(!txt.trim()){_showPasteModal('patch', true);return;}
-      $('#patch').value=txt;
-      toast('Pasted '+txt.length+' chars — applying…');
-      _doApplyPatch();
-    }).catch(function(){_showPasteModal('patch', true)});
-  } else {
-    _showPasteModal('patch', true);
-  }
-};
 
-/* quick paste with modal fallback */
+function _advancedFuzzyFind(text, find){
+  var fLines = find.split('\n').map(function(l){ return l.trim(); });
+  var tLines = text.split('\n');
+  var bestMatch = null, bestScore = 0;
+
+  for(var i=0; i <= tLines.length - fLines.length; i++){
+    var score = 0;
+    for(var k=0; k < fLines.length; k++){
+      var tLine = tLines[i+k].trim();
+      var fLine = fLines[k];
+      if(tLine === fLine) { score += 100; continue; }
+      var maxLen = Math.max(tLine.length, fLine.length);
+      if(maxLen === 0) continue;
+      var matches = 0;
+      for(var c=0; c<Math.min(tLine.length, fLine.length); c++){ if(tLine[c] === fLine[c]) matches++; }
+      var sim = (matches / maxLen) * 100;
+      if(sim > 70) score += sim;
+    }
+    if(score > bestScore){ bestScore = score; bestMatch = {start: i, len: fLines.length}; }
+  }
+  
+  if(bestMatch && bestScore > (fLines.length * 60)){
+    var charStart = 0;
+    for(var p=0; p<bestMatch.start; p++) charStart += tLines[p].length + 1;
+    var charLen = 0;
+    for(var k=0; k<bestMatch.len; k++){ charLen += tLines[bestMatch.start+k].length; if(k<bestMatch.len-1) charLen += 1; }
+    return {start: charStart, len: charLen};
+  }
+  return null;
+}
+
+function _generateAIFeedback(fileName, findText, fileContent){
+  var fLines = findText.split('\n').filter(function(l){ return l.trim().length > 5; });
+  var firstLine = fLines.length > 0 ? fLines[0].trim() : findText.trim();
+  var probe = firstLine.slice(0, 20); 
+  var closest = "No similar code found in the file.";
+  if(probe.length > 3){
+    var idx = fileContent.indexOf(probe);
+    if(idx > -1){
+      var start = Math.max(0, idx - 100);
+      var end = Math.min(fileContent.length, idx + 200);
+      closest = "..." + fileContent.substring(start, end) + "...";
+    }
+  }
+  return `I pasted your patch for file ${fileName}, but the FIND block did not match the actual file. 
+Here is the FIND block you gave me:
+\`\`\`
+${findText}
+\`\`\`
+But the actual code in the file looks slightly different. Here are the closest matching lines from my file:
+\`\`\`
+${closest}
+\`\`\`
+Please analyze why it didn't match (maybe spacing, indentation, or missing lines). Then provide a NEW FIND/REPLACE patch using the EXACT text from the "closest matching lines" above.`;
+}
+$('#bsmart').onclick = _doApplyPatch;
+
+/* quick paste */
 function quickSelect(id){var t=document.getElementById(id);if(!t)return;t.focus();t.select();toast('Selected ✓')}
 function quickClear(id){var t=document.getElementById(id);if(!t)return;t.value='';t.focus();toast('Cleared')}
 function quickPaste(id, autoApply){
@@ -591,31 +795,18 @@ function quickPaste(id, autoApply){
       if(t){t.value=txt;t.focus();toast('Pasted '+txt.length+' chars')}
       if(autoApply && id==='patch') _doApplyPatch();
     }).catch(function(){_showPasteModal(id, autoApply)});
-  } else {
-    _showPasteModal(id, autoApply);
-  }
+  } else _showPasteModal(id, autoApply);
 }
 function _showPasteModal(targetId, autoApply){
-  var existing=document.getElementById('_pasteModal');
-  if(existing)existing.remove();
-  var ov=document.createElement('div');
-  ov.id='_pasteModal';
+  var existing=document.getElementById('_pasteModal'); if(existing)existing.remove();
+  var ov=document.createElement('div'); ov.id='_pasteModal';
   ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;padding:16px;';
-  ov.innerHTML='<div style="background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:16px;width:min(640px,100%);max-height:85vh;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.3);">'+
-    '<div style="font-weight:700;font-size:15px;">📋 Clipboard permission nahi mili — yahan paste karo</div>'+
-    '<div class="mut" style="font-size:12px;line-height:1.4;">Neeche textarea mein <b>Ctrl+V</b> (ya Cmd+V) dabao, phir <b>OK</b>. Browser ne clipboard read block kiya, par textarea mein manually paste chalega.</div>'+
-    '<textarea id="_pasteArea" style="min-height:220px;font:12px ui-monospace,monospace;background:var(--code);color:var(--tx);border:1px solid var(--bd);border-radius:7px;padding:8px;width:100%;" placeholder="Yahan paste karo…"></textarea>'+
-    '<div style="display:flex;gap:8px;justify-content:flex-end;">'+
-      '<button class="s" onclick="document.getElementById(\'_pasteModal\').remove()">Cancel</button>'+
-      '<button onclick="_applyPasteModal(\''+targetId+'\','+(autoApply?'true':'false')+')">OK — Apply</button>'+
-    '</div>'+
-  '</div>';
+  ov.innerHTML='<div style="background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:16px;width:min(640px,100%);max-height:85vh;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.3);"><div style="font-weight:700;font-size:15px;">📋 Clipboard permission nahi mili — yahan paste karo</div><div class="mut" style="font-size:12px;line-height:1.4;">Neeche textarea mein <b>Ctrl+V</b> dabao, phir <b>OK</b>.</div><textarea id="_pasteArea" style="min-height:220px;font:12px ui-monospace,monospace;background:var(--code);color:var(--tx);border:1px solid var(--bd);border-radius:7px;padding:8px;width:100%;" placeholder="Yahan paste karo…"></textarea><div style="display:flex;gap:8px;justify-content:flex-end;"><button class="s" onclick="document.getElementById(\'_pasteModal\').remove()">Cancel</button><button onclick="_applyPasteModal(\''+targetId+'\','+(autoApply?'true':'false')+')">OK — Apply</button></div></div>';
   document.body.appendChild(ov);
   setTimeout(function(){var a=document.getElementById('_pasteArea');if(a)a.focus()},50);
 }
 function _applyPasteModal(targetId, autoApply){
-  var area=document.getElementById('_pasteArea');
-  var t=document.getElementById(targetId);
+  var area=document.getElementById('_pasteArea'); var t=document.getElementById(targetId);
   if(area&&t){t.value=area.value;toast('Pasted '+area.value.length+' chars');}
   var m=document.getElementById('_pasteModal');if(m)m.remove();
   if(autoApply && targetId==='patch') _doApplyPatch();
@@ -624,114 +815,50 @@ function addQuickBtns(id, containerId, mergeApply){
   var t=document.getElementById(id); if(!t) return;
   var c=document.getElementById(containerId); if(!c || c.dataset.ready) return;
   c.dataset.ready='1'; c.className='qbar';
-  var btnHTML='<button type="button" onclick="quickSelect(\''+id+'\')">☑️ Select All</button>'+
-    '<button type="button" onclick="quickPaste(\''+id+'\','+(mergeApply?'true':'false')+')">📋 Paste'+(mergeApply?' & Apply':'')+'</button>'+
-    '<button type="button" onclick="quickClear(\''+id+'\')">✕ Clear</button>';
-  c.innerHTML=btnHTML;
+  c.innerHTML='<button type="button" onclick="quickSelect(\''+id+'\')">☑️ Select All</button><button type="button" onclick="quickPaste(\''+id+'\','+(mergeApply?'true':'false')+')">📋 Paste'+(mergeApply?' & Apply':'')+'</button><button type="button" onclick="quickClear(\''+id+'\')">✕ Clear</button>';
 }
-addQuickBtns('kw','qbar-kw',false);
-addQuickBtns('patch','qbar-patch',true);
-addQuickBtns('ff','qbar-ff',false);
-addQuickBtns('fr','qbar-fr',false);
+addQuickBtns('kw','qbar-kw',false); addQuickBtns('patch','qbar-patch',true); addQuickBtns('ff','qbar-ff',false); addQuickBtns('fr','qbar-fr',false);
 
-/* fuzzy helpers */
-function _fuzzyFind(text, find){
-  if(!find) return null;
-  var fLines=find.split('\n').map(function(l){return l.trim()});
-  var tLines=text.split('\n');
-  for(var i=0;i<tLines.length;i++){
-    var ok=true;
-    for(var k=0;k<fLines.length;k++){
-      if(i+k>=tLines.length){ok=false;break;}
-      if(tLines[i+k].trim()!==fLines[k]){ok=false;break;}
-    }
-    if(ok){
-      var start=0;for(var p=0;p<i;p++)start+=tLines[p].length+1;
-      var len=0;for(var k2=0;k2<fLines.length;k2++){len+=tLines[i+k2].length;if(k2<fLines.length-1)len+=1;}
-      return {start:start,len:len};
-    }
-  }
-  return null;
-}
-function _patchHint(text, find){
-  var firstFind='';
-  var fLines=find.split('\n');
-  for(var q=0;q<fLines.length;q++){if(fLines[q].trim()){firstFind=fLines[q].trim();break;}}
-  if(!firstFind)return '';
-  var probe=firstFind.slice(0,40);
-  var tLines=text.split('\n');
-  for(var i=0;i<tLines.length;i++){
-    if(tLines[i].trim().indexOf(probe)!==-1){
-      return ' <span class="mut">(hint: L'+(i+1)+' similar milti hai par full block match nahi)</span>';
-    }
-  }
-  return ' <span class="mut">(hint: koi similar line nahi — text/file galat)</span>';
-}
-
-/* FULLSCREEN PREVIEW LOGIC */
-$('#bfullscreen').onclick=function(){
+/* PREVIEW & INSPECT LOGIC */
+$('#binspect').onclick=function(){
   var fr=$('#pv-frame');
-  var exitBtn=$('#fs-exit');
-  fr.classList.add('fs');
-  exitBtn.style.display='flex';
+  if(!fr.contentWindow || !fr.contentWindow.appState){
+    return toast('Pehle Preview load karo ya appState nahi mila.');
+  }
+  try {
+    var data = fr.contentWindow.appState;
+    var json = JSON.stringify(data, null, 2);
+    var win = window.open("", "_blank");
+    win.document.write("<html><head><title>AppState Inspector</title><style>body{background:#1e1e1e;color:#d4d4d4;font-family:monospace;padding:20px;}</style></head><body><h2>🔍 appState Inspector</h2><pre>" + esc(json) + "</pre></body></html>");
+    win.document.close();
+  } catch(e) {
+    toast('Error: ' + e.message);
+  }
 };
 
-$('#fs-exit').onclick=function(){
-  var fr=$('#pv-frame');
-  fr.classList.remove('fs');
-  this.style.display='none';
-};
+$('#bfullscreen').onclick=function(){ $('#pv-frame').classList.add('fs'); $('#fs-exit').style.display='flex'; };
+$('#fs-exit').onclick=function(){ $('#pv-frame').classList.remove('fs'); this.style.display='none'; };
 
-/* UPDATED PREVIEW LOGIC: Fixed Mock Backend matching GAS exact specs */
 function buildPreviewHtml(html) {
-  var gsFile = files.filter(function(f){ 
-    return /\.gs$/i.test(f.name) || /function handleRequest/i.test(f.text); 
-  })[0];
+  var gsFile = files.filter(function(f){ return /\.gs$/i.test(f.name) || /function handleRequest/i.test(f.text); })[0];
   var gsCode = gsFile ? gsFile.text : '';
-
-  var END_TAG = '<' + '/script>';
-  var START_TAG = '<' + 'script>';
+  var END_TAG = '<' + '/script>', START_TAG = '<' + 'script>';
   
   var shim = START_TAG + '(function(){'
     + 'try {'
     + 'var _mockProps = { "SITE_CONFIG": "{}" };'
     + 'var _mockSheetData = ' + JSON.stringify(mockSheetData) + ';'
     + 'var _mockSheets = {};'
-    
     + 'function makeSheet(name) {'
     +   'var data = _mockSheetData[name] || [];'
     +   'return {'
-    +     'getName:function(){return name},'
-    +     'getLastRow:function(){return Math.max(1, data.length)},'
-    +     'getLastColumn:function(){return data.length > 0 && data[0].length > 0 ? data[0].length : 20},'
-    +     'getDataRange:function(){'
-    +       'return {'
-    +         'getValues:function(){ return data.length ? data : [[""]] },'
-    +         'getDisplayValues:function(){ return data.length ? data : [[""]] }'
-    +       '}'
-    +     '},'
-    +     'getRange:function(r,c,nr,nc){'
-    +       'return {'
-    +         'getValues:function(){'
-    +           'var out=[]; for(var i=0; i<nr; i++){ var row=[]; for(var j=0; j<nc; j++){ row.push( (data[r-1+i] && data[r-1+i][c-1+j]) ? data[r-1+i][c-1+j] : "" ); } out.push(row); } return out;'
-    +         '},'
-    +         'getValue:function(){ return (data[r-1] && data[r-1][c-1]) ? data[r-1][c-1] : ""; },'
-    +         'setValue:function(){},setValues:function(){},clearContent:function(){},setFontWeight:function(){},setDataValidation:function(){},setBackground:function(){}'
-    +       '}'
-    +     '},'
-    +     'appendRow:function(){},'
-    +     'getIndex:function(){return 1}'
+    +     'getName:function(){return name},getLastRow:function(){return Math.max(1, data.length)},'
+    +     'getDataRange:function(){return {getValues:function(){ return data.length ? data : [[""]] },getDisplayValues:function(){ return data.length ? data : [[""]] }}},'
+    +     'getRange:function(r,c,nr,nc){return {getValues:function(){var out=[]; for(var i=0; i<nr; i++){ var row=[]; for(var j=0; j<nc; j++){ row.push( (data[r-1+i] && data[r-1+i][c-1+j]) ? data[r-1+i][c-1+j] : "" ); } out.push(row); } return out;},getValue:function(){ return (data[r-1] && data[r-1][c-1]) ? data[r-1][c-1] : ""; },setValue:function(){},setValues:function(){},clearContent:function(){},setFontWeight:function(){},setDataValidation:function(){},setBackground:function(){}}},'
+    +     'appendRow:function(){},getIndex:function(){return 1}'
     +   '};'
     + '}'
-    
-    + 'var ss = {'
-    +   'getSheetByName:function(n){if(!_mockSheets[n])_mockSheets[n]=makeSheet(n);return _mockSheets[n]},'
-    +   'insertSheet:function(n){if(!_mockSheets[n])_mockSheets[n]=makeSheet(n);return _mockSheets[n]},'
-    +   'getSheets:function(){return Object.values(_mockSheets)},'
-    +   'getUrl:function(){return "#"},'
-    +   'getId:function(){return "mock-id"}'
-    + '};'
-    
+    + 'var ss = {getSheetByName:function(n){if(!_mockSheets[n])_mockSheets[n]=makeSheet(n);return _mockSheets[n]},insertSheet:function(n){if(!_mockSheets[n])_mockSheets[n]=makeSheet(n);return _mockSheets[n]},getSheets:function(){return Object.values(_mockSheets)},getUrl:function(){return "#"},getId:function(){return "mock-id"}};'
     + 'window.SpreadsheetApp={openById:function(){return ss},getActiveSpreadsheet:function(){return ss},flush:function(){}};'
     + 'window.PropertiesService={getScriptProperties:function(){return{getProperty:function(k){return _mockProps[k]||null},setProperty:function(k,v){_mockProps[k]=v},deleteProperty:function(k){delete _mockProps[k]}}},getUserProperties:function(){return{getProperty:function(){return null},setProperty:function(){}}},getDocumentProperties:function(){return{getProperty:function(){return null},setProperty:function(){}}}};'
     + 'window.CacheService={getScriptCache:function(){return{get:function(){return null},put:function(){},remove:function(){}}}};'
@@ -741,57 +868,17 @@ function buildPreviewHtml(html) {
     + 'window.LockService={getScriptLock:function(){return{tryLock:function(){return true},releaseLock:function(){}}}};'
     + 'window.Logger={log:function(){} };'
     + 'window.UrlFetchApp={fetch:function(){return{getContentText:function(){return "{}"},getResponseCode:function(){return 200}}}};'
-    
     + gsCode
-    
     + 'window.callBackend=function(action,data){'
-    +   'return new Promise(function(resolve){'
-    +     'setTimeout(function(){'
-    +       'try {'
-    +         'if (typeof handleRequest === "function") {'
-    +           'var res = handleRequest(action, data ? JSON.stringify(data) : undefined);'
-    +           'resolve(res);'
-    +         '} else {'
-    +           'resolve({success:true, data:{}, site:{}, msg:"handleRequest not found"});'
-    +         '}'
-    +       '} catch(e) {'
-    +         'var msg = (e && e.message) ? e.message : String(e);'
-    +         'resolve({success:false, error:msg});'
-    +       '}'
-    +     '}, 60);'
-    +   '});'
+    +   'return new Promise(function(resolve){setTimeout(function(){try {if (typeof handleRequest === "function") {var res = handleRequest(action, data ? JSON.stringify(data) : undefined);resolve(res);} else {resolve({success:true, data:{}, site:{}, msg:"handleRequest not found"});}} catch(e) {var msg = (e && e.message) ? e.message : String(e);resolve({success:false, error:msg});}}, 60);});'
     + '};'
-    
     + 'function makeRunner(){'
     +   'var successCb=null,failureCb=null;'
-    +   'var runner={'
-    +     'withSuccessHandler:function(cb){successCb=cb;return proxy;},'
-    +     'withFailureHandler:function(cb){failureCb=cb;return proxy;},'
-    +     'withUserObject:function(){return proxy;}'
-    +   '};'
-    +   'var proxy=new Proxy(runner,{get:function(t,p){'
-    +     'if(p in t)return t[p];'
-    +     'return function(){'
-    +       'var args=[].slice.call(arguments);'
-    +       'setTimeout(function(){'
-    +         'var s=successCb,f=failureCb;successCb=null;failureCb=null;'
-    +         'try {'
-    +           'var res;'
-    +           'if (typeof handleRequest === "function") {'
-    +             'res = handleRequest(p, args[0] ? JSON.stringify(args[0]) : undefined);'
-    +           '} else { res = {success:true,data:{},site:{}}; }'
-    +           'if(s){try{s(res);}catch(e){console.warn("[preview]",e);}}'
-    +         '} catch(err) {'
-    +           'if(f){try{f(err);}catch(e){console.warn("[preview]",e);}}'
-    +           'else console.warn("[preview error]", err);'
-    +         '}'
-    +       '},60);'
-    +     '};'
-    +   '}});'
+    +   'var runner={withSuccessHandler:function(cb){successCb=cb;return proxy;},withFailureHandler:function(cb){failureCb=cb;return proxy;},withUserObject:function(){return proxy;}};'
+    +   'var proxy=new Proxy(runner,{get:function(t,p){if(p in t)return t[p];return function(){var args=[].slice.call(arguments);setTimeout(function(){var s=successCb,f=failureCb;successCb=null;failureCb=null;try {var res;if (typeof handleRequest === "function") {res = handleRequest(p, args[0] ? JSON.stringify(args[0]) : undefined);} else { res = {success:true,data:{},site:{}}; }if(s){try{s(res);}catch(e){console.warn("[preview]",e);}}} catch(err) {if(f){try{f(err);}catch(e){console.warn("[preview]",e);}}else console.warn("[preview error]", err);}},60);};}});'
     +   'return proxy;'
     + '}'
     + 'window.google={script:{get run(){return makeRunner();}}};'
-    
     + 'window.alert=function(m){console.log("[preview alert]",m);};'
     + 'window.__PREVIEW__=true;'
     + '} catch(e) { console.error("GAS Shim failed", e); }'
@@ -809,7 +896,7 @@ $('#bpreview').onclick=function(){
   var srcdoc=buildPreviewHtml(f.text);
   var fr=$('#pv-frame');
   fr.srcdoc=srcdoc;
-  $('#pv-status').innerHTML='<span class="ok">✓ Loaded '+esc(name)+'</span> — checking for code.gs & data…';
+  $('#pv-status').innerHTML='<span class="ok">✓ Loaded '+esc(name)+'</span>';
 };
 $('#bpreviewnew').onclick=function(){
   var name=$('#pv-file').value;
