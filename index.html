@@ -50,6 +50,8 @@ details[open]>summary{margin-bottom:10px}
 .patch-fail{background:rgba(220,38,38,0.1);border-color:rgba(220,38,38,0.3);color:var(--er)}
 .patch-fail:hover{background:rgba(220,38,38,0.15);border-color:var(--er)}
 .editor-area{width:100%;height:60vh;background:#1e1e1e;color:#d4d4d4;font-family:monospace;padding:10px;border-radius:7px;border:1px solid #333;}
+.req-box{background:var(--code);border:1px solid var(--bd);border-radius:8px;padding:8px 10px;margin-bottom:8px;font:12px/1.45 ui-monospace,Consolas,monospace;}
+.req-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;font-family:system-ui,Segoe UI,Roboto,sans-serif;}
 </style>
 </head>
 <body>
@@ -101,7 +103,17 @@ details[open]>summary{margin-bottom:10px}
   <!-- EXTRACT -->
   <div class="pane card" id="p-ext">
     <b>Extract</b>
-    <p class="mut" style="font-size:12px;">Keywords: <code>fn:doGet</code> · <code>file:120-180</code> · text</p>
+    <div class="req-box" style="margin-top:8px;">
+      <div class="req-top">
+        <span class="mut" style="font-size:12px;">Keywords: <code>fn:doGet</code> · <code>file:120-180</code> · <code>text</code></span>
+        <button type="button" class="s" id="bcopy-ext-req" style="font-size:11px;padding:3px 9px;">📋 Copy Extract Requirements</button>
+      </div>
+      <textarea id="ext-req-text" readonly style="min-height:78px;margin-top:4px;font-size:12px;">Extract Requirements & Syntax:
+Keywords: fn:doGet · file:120-180 · text
+- fn:functionName     -> full function body
+- fileName:START-END  -> specific line range (e.g., code.gs:120-180)
+- any text            -> matching lines with surrounding context</textarea>
+    </div>
     <div id="qbar-kw"></div>
     <textarea id="kw" placeholder="fn:doGet&#10;code.gs:120-180&#10;sendMail"></textarea>
     <div class="row">
@@ -424,16 +436,24 @@ $('#bmap').onclick=function(){$('#mout').value=buildMap()};
 $('#bcmap').onclick=function(){if(!$('#mout').value)$('#mout').value=buildMap();copy($('#mout').value)};
 
 /* pack logic */
+function getExtractRequirementsText(){
+  var el = document.getElementById('ext-req-text');
+  if (el && el.value.trim()) return el.value.trim();
+  return 'Extract Requirements & Syntax:\n' +
+    'Keywords: fn:doGet · file:120-180 · text\n' +
+    '- fn:functionName     -> full function body\n' +
+    '- fileName:START-END  -> specific line range (e.g., code.gs:120-180)\n' +
+    '- any text            -> matching lines with surrounding context';
+}
+
 function instrLite(n, fileListStr){
 return '=== INSTRUCTIONS FOR AI (READ FIRST) ===\n'+
 'This is a LARGE Google Apps Script web-app. I am NOT sending the full code (too big). I am sending only a CODE INDEX in '+n+' part(s) [PART i/'+n+'].\n'+
 '1. Do NOT answer until I say "ALL PARTS SENT". After each part reply only: "Received i/'+n+'".\n'+
 '2. Index line format: L<start>-<end> (<size>L) [f=function, c=class, t=tag, s=section] <signature line>.\n'+
 '3. ACTION BRIDGE shows each callBackend(\'action\') => which server function handles it.\n'+
-'4. NEVER guess code. To see real code, ask me for keywords:\n'+
-'     fn:functionName            -> full function\n'+
-'     fileName:START-END         -> line range\n'+
-'     any text                   -> matching lines with context\n'+
+'4. NEVER guess code. To see real code, ask me using these extract requirements:\n'+
+getExtractRequirementsText()+'\n'+
 '5. For changes, reply ONLY in this patch format:\n'+
 'FILE: fileName\n<<<<<<< FIND\n(exact existing code)\n=======\n(new code)\n>>>>>>> REPLACE\n'+
 '=== FILES INCLUDED IN THIS PACK ===\n'+fileListStr+'\n'+
@@ -444,7 +464,8 @@ return '=== INSTRUCTIONS FOR AI (READ FIRST) ===\n'+
 'Codebase split into '+n+' part(s). Each part is [PART i/'+n+'].\n'+
 '1. Do NOT answer until I say "ALL PARTS SENT". Reply only "Received i/'+n+'".\n'+
 '2. Lines shown as "NNN| code".\n'+
-'3. Ask keywords for exact code (fn:name / file:START-END / text).\n'+
+'3. Extract requirements to request exact code:\n'+
+getExtractRequirementsText()+'\n'+
 '4. Reply ONLY in FIND/REPLACE patch format.\n'+
 '=== FILES INCLUDED IN THIS PACK ===\n'+fileListStr+'\n'+
 '=== END INSTRUCTIONS ===\n';
@@ -484,8 +505,8 @@ function promptPackGeneration() {
         '</div>'+
         '<div style="overflow-y:auto; flex:1; max-height:50vh;">'+filesHtml+'</div>'+
         '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">'+
-            '<button class="s" onclick="document.getElementById(\'_packModal\').remove()">Cancel</button>'+
-            '<button class="btn btn-primary" onclick="startPackGeneration()" style="background:var(--ac);">🚀 Generate Pack</button>'+
+            '<button class="s" onclick="document.getElementById(\'_packModal\').remove()">Cancel</button>' +
+            '<button class="btn btn-primary" onclick="startPackGeneration()" style="background:var(--ac);">🚀 Generate Pack</button>' +
         '</div>'+
     '</div>';
     document.body.appendChild(ov);
@@ -526,7 +547,7 @@ function executePackGeneration() {
   }
 
   var head=(!lite&&$('#pmap').checked?'=== FUNCTION MAP ===\n'+buildMap(activeFiles)+'\n=== END MAP ===\n':'');
-  var chunks=[],cur=[],len=0,reserve=($('#pins').checked?2200:0)+head.length+300;
+  var chunks=[],cur=[],len=0,reserve=($('#pins').checked?2400:0)+head.length+300;
   var lim=size;
   body.forEach(function(l){
     var l2=l.length>lim?l.slice(0,lim):l;
@@ -552,6 +573,8 @@ $('#pout').onclick=function(e){var i=e.target.dataset.p;if(i!=null)copy(packPart
 $('#bdlpack').onclick=function(){dl('ai-pack.txt',packParts.join('\n\n'))};
 
 /* extract */
+$('#bcopy-ext-req').onclick=function(){copy(getExtractRequirementsText())};
+
 function fmt(L,a,b,ln,head){
   var w=String(b+1).length,o=['=== '+head+' ==='];
   for(var i=a;i<=b;i++)o.push(ln?(('       '+(i+1)).slice(-w)+'| '+L[i]):L[i]);
@@ -650,23 +673,74 @@ function showHist(){
 }
 
 /* SMART AI PATCH LOGIC */
+function _normalizePatchMarkers(text){
+  return String(text || '')
+    .replace(/\r\n/g, '\n')
+    .replace(/```[a-zA-Z0-9_-]*[ \t]*\n?/g, '')
+    .replace(/(^|\n)[ \t]*((?:<[ \t]*){5,9})[ \t]*FIND\b[^\n]*/g, function(_, pre, grp){
+      return pre + grp.replace(/\s+/g, '') + ' FIND';
+    })
+    .replace(/(^|\n)[ \t]*((?:>[ \t]*){5,9})[ \t]*REPLACE\b[^\n]*/g, function(_, pre, grp){
+      return pre + grp.replace(/\s+/g, '') + ' REPLACE';
+    })
+    .replace(/(^|\n)[ \t]*((?:=[ \t]*){5,9})[ \t]*\r?$/gm, function(_, pre, grp){
+      return pre + grp.replace(/\s+/g, '');
+    });
+}
+
 function _doApplyPatch(){
   var rawSrc = $('#patch').value;
   if(!rawSrc.trim()){toast('Patch textarea khali hai');return;}
   
-  var src = rawSrc.replace(/```[a-z]*\n/gi, '').replace(/```/g, '');
-  var re = /(?:FILE:\s*([^\n\r]+))?\s*<{5,9}\s*FIND\s*\r?\n([\s\S]*?)\r?\n={5,9}\r?\n([\s\S]*?)\r?\n?>{5,9}\s*REPLACE/g;
-  var m, n=0, sel=$('#frf').value;
+  var src = _normalizePatchMarkers(rawSrc);
+  var n=0, sel=$('#frf').value, lastFname='';
   var resultsHtml = [];
   var successCount = 0, failCount = 0;
-  var g = {}; 
-  
-  while((m = re.exec(src)) !== null){
+  var g = {};
+
+  var scanPos = 0;
+  var findMarkerRe = /(?:^|\n)[ \t]*<{5,9}[ \t]*FIND[ \t]*\n/g;
+  var fm;
+  while((fm = findMarkerRe.exec(src)) !== null){
+    if(fm.index < scanPos) continue;
     n++;
-    var fname = m[1] ? m[1].trim() : (sel && sel!=='__all' ? sel : (files[0] && files[0].name));
+    var blockStart = fm.index + (fm[0].charAt(0) === '\n' ? 1 : 0);
+    var prefix = src.slice(scanPos, blockStart);
+    var fileMatches = prefix.match(/(?:^|\n)[ \t]*FILE:\s*([^\n\r]+)/g);
+    var explicitFile = '';
+    if(fileMatches && fileMatches.length){
+      explicitFile = fileMatches[fileMatches.length - 1].replace(/^(?:^|\n)[ \t]*FILE:\s*/i, '').trim();
+      lastFname = explicitFile;
+    }
+    var fname = explicitFile || lastFname || (sel && sel!=='__all' ? sel : (files[0] && files[0].name));
+
+    var nextFindMatch = src.slice(blockStart + fm[0].length).match(/(?:^|\n)[ \t]*<{5,9}[ \t]*FIND[ \t]*\n/);
+    var blockEnd = nextFindMatch ? (blockStart + fm[0].length + nextFindMatch.index) : src.length;
+    var chunk = src.slice(blockStart, blockEnd);
+    scanPos = blockEnd;
+
+    var hasReplace = /(?:^|\n)[ \t]*>{5,9}[ \t]*REPLACE\b/.test(chunk);
+    var parsed = chunk.match(/^<{5,9}[ \t]*FIND[ \t]*\n([\s\S]*?)\n={5,9}[ \t]*\n([\s\S]*?)(?:\n[ \t]*>{5,9}[ \t]*REPLACE\b[\s\S]*)?$/);
+
+    if(!parsed){
+      failCount++;
+      var hasSep = /(?:^|\n)[ \t]*={5,9}[ \t]*(\n|$)/.test(chunk);
+      var reason = !hasSep
+        ? 'Missing <code>=======</code> separator (ya patch truncated/incomplete hai)'
+        : (!hasReplace ? 'Truncated block (missing <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</code>)' : 'Malformed FIND/REPLACE block');
+      resultsHtml.push('<div class="patch-item patch-fail">⚠️ <b>#'+n+'</b> FORMAT ISSUE in '+esc(fname || 'unknown')+': '+reason+'</div>');
+      continue;
+    }
+
+    if(!hasReplace){
+      failCount++;
+      resultsHtml.push('<div class="patch-item patch-fail">⚠️ <b>#'+n+'</b> TRUNCATED BLOCK in '+esc(fname || 'unknown')+': Missing <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</code> (end cut off)</div>');
+      continue;
+    }
+
     var f = getF(fname);
-    var findStr = m[2];
-    var repStr = m[3];
+    var findStr = parsed[1];
+    var repStr = parsed[2] !== undefined ? parsed[2] : '';
     
     if(!f){
       failCount++;
@@ -712,7 +786,10 @@ function _doApplyPatch(){
   }
   
   if(n === 0){
-    $('#pst').innerHTML = '<div class="patch-item patch-fail">❌ No valid FIND/REPLACE blocks found in the text.</div>';
+    var hint = /FIND|REPLACE/i.test(rawSrc)
+      ? 'Markers mile par format incomplete/broken hai — check <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; FIND</code>, <code>=======</code>, aur <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</code>.'
+      : 'No valid FIND/REPLACE blocks found in the text.';
+    $('#pst').innerHTML = '<div class="patch-item patch-fail">❌ '+hint+'</div>';
     return;
   }
   
