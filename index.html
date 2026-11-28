@@ -641,7 +641,10 @@ var STRICT_PATCH_RULES =
   '   =======\n' +
   '   (replacement code)\n' +
   '   >>>>>>> REPLACE\n' +
-  '4. Every patch block MUST include ======= and >>>>>>> REPLACE, and NEVER cut off or truncate a patch block.';
+  '4. Every patch block MUST include ======= and >>>>>>> REPLACE, and NEVER cut off or truncate a patch block.\n' +
+  '5. ALWAYS wrap every patch block AND every extract-requirements request in a copyable fenced code block (triple backticks with a language tag, e.g. / / ). Never deliver patches or requirements as plain markdown text — markers, indentation, and blank lines must survive copy-paste exactly.\n' +
+  '6. One patch per fenced code block. Do NOT combine multiple FILE patches into a single fenced block. If multiple patches are needed, output them one after another, each in its own block.\n' +
+  '7. Same rule applies to your "Extract Requirements & Syntax" request — wrap the keywords list in a fenced block too, so I can copy it directly into the Extract tab.';
 
 function instrLite(n, fileListStr){
 return '=== INSTRUCTIONS FOR AI (READ FIRST) ===\n'+
