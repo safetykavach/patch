@@ -57,7 +57,13 @@ details[open]>summary{margin-bottom:10px}
 <div class="w">
   <div class="row" style="justify-content:space-between;margin-bottom:10px;">
     <h1 style="margin:0;">🧩 Code Packer Pro</h1>
-    <div id="drop" class="drop" style="width:auto;padding:6px 12px;">📂 Import Files / .zip</div>
+    <div style="position:relative;">
+      <div id="drop" class="drop" style="width:auto;padding:6px 12px;cursor:pointer;user-select:none;">📂 Import ▾</div>
+      <div id="import-menu" style="display:none;position:absolute;right:0;top:calc(100% + 4px);background:var(--card);border:1px solid var(--bd);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:9999;min-width:210px;overflow:hidden;">
+        <div class="import-item" data-act="files" style="padding:10px 14px;cursor:pointer;font-size:13px;border-bottom:1px solid var(--bd);">📂 Import Files / .zip</div>
+        <div class="import-item" data-act="gas" style="padding:10px 14px;cursor:pointer;font-size:13px;">☁️ Import from GAS</div>
+      </div>
+    </div>
     <input type="file" id="fi" multiple hidden accept=".txt,.js,.gs,.html,.csv,.xlsx,.zip">
   </div>
 
@@ -219,7 +225,14 @@ show('pack');
 
 /* import */
 var drop=$('#drop'),fi=$('#fi'),fiData=$('#fi-data');
-drop.onclick=function(){fi.click()};
+drop.onclick=function(e){e.stopPropagation(); var m=$('#import-menu'); m.style.display = m.style.display==='block'?'none':'block';};
+document.addEventListener('click', function(e){ if(!e.target.closest('#import-menu') && e.target.id!=='drop') $('#import-menu').style.display='none'; });
+$('#import-menu').onclick=function(e){
+  var item=e.target.closest('.import-item'); if(!item) return;
+  $('#import-menu').style.display='none';
+  if(item.dataset.act==='files') $('#fi').click();
+  else if(item.dataset.act==='gas') openGasImport();
+};
 fiData.onchange=function(){load(fiData.files);fiData.value=''};
 ['dragover','dragenter'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.add('on')})});
 ['dragleave','drop'].forEach(function(ev){drop.addEventListener(ev,function(e){e.preventDefault();drop.classList.remove('on')})});
@@ -274,6 +287,108 @@ function load(list){
       r.readAsText(f);
     }
   });
+}
+
+/* ==== GAS IMPORT ==== */
+function gasJsonp(url, params, callback){
+  var cbName='gasCb_'+Date.now()+'_'+Math.floor(Math.random()*99999);
+  var qs=Object.keys(params).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(params[k])}).join('&');
+  var script=document.createElement('script');
+  script.src=url+(url.indexOf('?')>-1?'&':'?')+qs+'&callback='+cbName;
+  var timer=setTimeout(function(){ delete window[cbName]; script.remove(); callback(new Error('Timeout — URL ya deployment check karo')); }, 20000);
+  window[cbName]=function(data){ clearTimeout(timer); delete window[cbName]; script.remove(); callback(null, data); };
+  script.onerror=function(){ clearTimeout(timer); delete window[cbName]; script.remove(); callback(new Error('Script load failed')); };
+  document.body.appendChild(script);
+}
+
+function openGasImport(){
+  var savedUrl=localStorage.getItem('gas_url')||'';
+  var existing=document.getElementById('_gasModal'); if(existing) existing.remove();
+  var ov=document.createElement('div');
+  ov.id='_gasModal';
+  ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML='<div style="background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:16px;width:min(640px,100%);max-height:85vh;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.3);">'+
+    '<div style="font-weight:700;font-size:15px;">☁️ Import from GAS</div>'+
+    '<div class="mut" style="font-size:12px;line-height:1.5;">Apna GAS Web App URL daalo (deployed as "Anyone"). Chats ki list fetch hogi.</div>'+
+    '<input type="text" id="_gasUrl" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(savedUrl)+'" style="width:100%;background:var(--code);color:var(--tx);border:1px solid var(--bd);border-radius:7px;padding:8px;font-size:12px;font-family:monospace;">'+
+    '<div class="row" style="justify-content:flex-end;gap:8px;">'+
+      '<button class="s" onclick="document.getElementById(\'_gasModal\').remove()">Cancel</button>'+
+      '<button id="_gasFetchBtn" style="background:var(--ac);">🔄 Fetch List</button>'+
+    '</div>'+
+    '<div id="_gasStatus" class="mut" style="font-size:12px;min-height:18px;"></div>'+
+    '<div id="_gasList" style="overflow-y:auto;flex:1;max-height:44vh;display:flex;flex-direction:column;gap:5px;"></div>'+
+    '<div class="row" style="justify-content:space-between;gap:8px;border-top:1px solid var(--bd);padding-top:10px;">'+
+      '<div><button class="s" id="_gasSelAll">Select All</button> <button class="s" id="_gasSelNone">None</button></div>'+
+      '<button id="_gasImportBtn" style="background:var(--ok);" disabled>⬇️ Import Selected</button>'+
+    '</div>'+
+  '</div>';
+  document.body.appendChild(ov);
+
+  document.getElementById('_gasFetchBtn').onclick=function(){
+    var url=document.getElementById('_gasUrl').value.trim();
+    if(!url) return toast('URL daalo');
+    localStorage.setItem('gas_url', url);
+    var st=document.getElementById('_gasStatus'), lst=document.getElementById('_gasList');
+    st.innerHTML='⏳ Fetching chat list…'; lst.innerHTML='';
+    gasJsonp(url, {api:'list'}, function(err, data){
+      if(err){ st.innerHTML='<span class="er">❌ '+esc(err.message)+'</span>'; return; }
+      if(!data || !data.ok){ st.innerHTML='<span class="er">❌ Response invalid — GAS side me JSON API add karo</span>'; return; }
+      var chats=data.chats||[];
+      if(!chats.length){ st.innerHTML='No chats found.'; return; }
+      st.innerHTML='<span class="ok">✓ '+chats.length+' chat(s) mile</span>';
+      lst.innerHTML=chats.map(function(c){
+        var title=esc(c.title||'(untitled)');
+        var date=c.updatedAt||c.updated||c.date||'';
+        var trashed=c.deleted?' <span style="color:var(--er);font-size:10px;">[bin]</span>':'';
+        return '<label style="display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--bd);border-radius:7px;cursor:pointer;font-size:13px;">'+
+          '<input type="checkbox" class="gas-chk" data-id="'+esc(c.id)+'" data-title="'+esc(c.title||'')+'" checked style="width:16px;height:16px;">'+
+          '<div style="flex:1;"><b>'+title+'</b>'+trashed+'<div class="mut" style="font-size:11px;">'+esc(String(date))+' · id: '+esc(String(c.id).slice(0,8))+'…</div></div>'+
+        '</label>';
+      }).join('');
+      document.getElementById('_gasImportBtn').disabled=false;
+    });
+  };
+
+  document.getElementById('_gasSelAll').onclick=function(){ [].forEach.call(document.querySelectorAll('.gas-chk'), function(c){c.checked=true;}); };
+  document.getElementById('_gasSelNone').onclick=function(){ [].forEach.call(document.querySelectorAll('.gas-chk'), function(c){c.checked=false;}); };
+
+  document.getElementById('_gasImportBtn').onclick=function(){
+    var chks=document.querySelectorAll('.gas-chk:checked');
+    if(!chks.length) return toast('Koi chat select nahi ki');
+    var url=document.getElementById('_gasUrl').value.trim();
+    var st=document.getElementById('_gasStatus'), btn=document.getElementById('_gasImportBtn');
+    btn.disabled=true;
+    var i=0, imported=0, failed=0;
+    function next(){
+      if(i>=chks.length){
+        st.innerHTML='<span class="ok">✓ '+imported+' imported'+(failed?' · '+failed+' failed':'')+'</span>';
+        refresh(); toast(imported+' file(s) imported');
+        setTimeout(function(){ var m=document.getElementById('_gasModal'); if(m) m.remove(); }, 800);
+        return;
+      }
+      var chk=chks[i++], id=chk.dataset.id, title=chk.dataset.title||('chat-'+id);
+      st.innerHTML='⏳ Fetching '+i+'/'+chks.length+': '+esc(title);
+      gasJsonp(url, {api:'get', id:id}, function(err, data){
+        if(err || !data || !data.ok){ failed++; next(); return; }
+        var content=data.content||'';
+        var fname;
+        if(content.indexOf('FILE_ATTACHMENT::')===0){
+          var fa=content.split('::');
+          fname=(fa[1]||'attachment').replace(/[\/\\:*?"<>|]/g,'_');
+        } else {
+          var safe=(title||('chat-'+id)).replace(/[\/\\:*?"<>|]/g,'_').slice(0,60);
+          var ext=/<html|<!DOCTYPE|<body/i.test(content)?'.html'
+                : /^\s*(function|var |const |let |\/\/|class )/m.test(content)?'.gs'
+                : '.txt';
+          fname=safe+ext;
+        }
+        var ex=getF(fname);
+        if(ex){ ex.text=ex.orig=content; } else files.push({name:fname, text:content, orig:content});
+        imported++; next();
+      });
+    }
+    next();
+  };
 }
 
 function refresh(){
