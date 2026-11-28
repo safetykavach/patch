@@ -774,8 +774,26 @@ function fmt(L,a,b,ln,head){
   return o.join('\n');
 }
 $('#bext').onclick=function(){
-  var ks=$('#kw').value.split(/\r?\n/).map(function(s){return s.trim()}).filter(Boolean),
-      ctx=+$('#ctx').value||0,ln=$('#eln').checked,mx=+$('#mx').value||15,out=[],miss=[];
+  var raw=$('#kw').value||'';
+  var ks=raw
+    .split(/[\r\n·•]+/)
+    .map(function(s){ return s.trim(); })
+    .map(function(s){
+      return s
+        .replace(/^(?:Extract\s+Requirements[^\n]*?[:：]\s*|Keywords?\s*[:：]\s*)/i, '')
+        .replace(/^[-*]\s+/, '')
+        .replace(/\s*->.*$/, '')
+        .trim();
+    })
+    .filter(function(s){
+      if(!s) return false;
+      if(/^Extract Requirements/i.test(s)) return false;
+      if(/^\(.*\)$/.test(s)) return false;
+      return true;
+    })
+    .map(function(s){ return s.replace(/\s+/g, ' ').trim(); })
+    .filter(Boolean);
+  var ctx=+$('#ctx').value||0,ln=$('#eln').checked,mx=+$('#mx').value||15,out=[],miss=[];
   var maps=files.map(function(f){return {f:f,L:lines(f.text),d:detect(f)}});
   ks.forEach(function(k){
     var m=k.match(/^(?:(.+?)\s*:\s*)?(\d+)\s*[-–]\s*(\d+)$/),hit=false;
