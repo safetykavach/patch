@@ -1269,30 +1269,14 @@ function _doApplyPatch(){
   }
 
   var fullReport =
-    'AI PATCH REPORT (' + new Date().toLocaleTimeString() + ')
-' +
-    'Scanned: ' + n + ' | Applied: ' + successCount + ' | Already Exists (Skipped): ' + warnCount + ' | Failed: ' + failCount + '
-' +
-    '----------------------------------------
-' +
-    plainLogs.join('
-') +
+    'AI PATCH REPORT (' + new Date().toLocaleTimeString() + ')\n' +
+    'Scanned: ' + n + ' | Applied: ' + successCount + ' | Already Exists (Skipped): ' + warnCount + ' | Failed: ' + failCount + '\n' +
+    '----------------------------------------\n' +
+    plainLogs.join('\n') +
     (failedFeedbacks.length
-      ? '
-
-========================================
-FAILED PATCHES DETAILS FOR AI
-========================================
-
-' + failedFeedbacks.join('
-
----
-
-')
+      ? '\n\n========================================\nFAILED PATCHES DETAILS FOR AI\n========================================\n\n' + failedFeedbacks.join('\n\n---\n\n')
       : '') +
-    '
-
-' + EXTRACT_REQ_BLOCK;
+    '\n\n' + EXTRACT_REQ_BLOCK;
 
   window._lastPatchReport = fullReport;
   if($('#bcopy-logs')) $('#bcopy-logs').disabled = false;
