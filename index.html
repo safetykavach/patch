@@ -492,7 +492,7 @@ function refresh(){
   $('#pv-file').innerHTML = pvOpts || '<option value="">(no HTML found)</option>';
   
   $('#exl').innerHTML=files.map(function(f,i){
-    return '<div class="part"><span>'+esc(f.name)+' <span class="mut">('+f.text.length+' chars)</span>'+(f.text!==f.orig?' <span class="mod">● modified</span>':'')+'</span><button class="s" data-d="'+i+'">Download</button><button class="s" data-c="'+i+'">Copy</button>'+(f.text!==f.orig?'<button class="s" data-r="'+i+'">Reset</button>':'')+'</div>';
+    return '<div class="part"><span>'+esc(f.name)+' <span class="mut">('+f.text.length+' chars)</span>'+(f.text!==f.orig?' <span class="mod">● modified</span>':'')+'</span><button class="s" data-d="'+i+'">Download</button><button class="s" data-c="'+i+'">Copy</button>'+      (f.text!==f.orig?'<button class="s" data-up="'+i+'" title="Upload to GAS (existing will be renamed with timestamp)" style="border-color:var(--ok);color:var(--ok);font-weight:700;">⬆️ Upload</button><button class="s" data-r="'+i+'">Reset</button>':'')+'</div>';
   }).join('')||'<span class="mut">No files.</span>';
   showHist();
 }
@@ -504,8 +504,39 @@ $('#exl').onclick=function(e){
   var d=e.target.dataset;
   if(d.d!=null)dl(files[d.d].name,files[d.d].text);
   if(d.c!=null)copy(files[d.c].text);
+  if(d.up!=null){ _uploadFileToGas(+d.up); }
   if(d.r!=null){if(confirm('Reset to original?')){push([{name:files[d.r].name,prev:files[d.r].text}],'Reset');files[d.r].text=files[d.r].orig;refresh()}}
 };
+function _uploadFileToGas(i){
+  var f = files[i]; if(!f) return;
+  var url = localStorage.getItem('gas_url') || '';
+  if(!url){ toast('Pehle Import → Import from GAS se URL set karo (fetch list once)'); return; }
+  if(!/\/exec(\?|$)/.test(url)){ toast('Saved URL /exec par khatam nahi hota — Import from GAS se dobara set karo'); return; }
+  if(!confirm('Upload "'+f.name+'" to GAS?\n\nExisting file will be renamed to:\n  "'+f.name+' (existing) <dd/mm/yy HH:MM>"\n\nNew content will be saved as:\n  "'+f.name+'"')) return;
+  toast('Uploading "'+f.name+'"…');
+  fetch(url, {
+    method:'POST',
+    redirect:'follow',
+    credentials:'omit',
+    cache:'no-store',
+    headers:{'Content-Type':'application/x-www-form-urlencoded;charset=utf-8'},
+    body: 'data=' + encodeURIComponent(JSON.stringify({ api:'upload', name: f.name, content: f.text }))
+  })
+  .then(function(r){ return r.text(); })
+  .then(function(t){
+    var data;
+    try { data = JSON.parse(t); }
+    catch(e){
+      try { var m = t.match(/^[\w$.]+\(([\s\S]*)\);?\s*$/); if(!m) throw new Error('invalid response'); data = JSON.parse(m[1]); }
+      catch(e2){ throw new Error('Invalid JSON from GAS — doPost handler add kiya? Naya version redeploy kiya?'); }
+    }
+    if(!data || !data.ok) throw new Error((data && data.error) || 'Upload failed');
+    f.orig = f.text;
+    refresh();
+    toast('✅ Uploaded. Backup: ' + (data.backup || '(none)'));
+  })
+  .catch(function(err){ toast('Upload error: ' + ((err && err.message) || err)); });
+}
 $('#bdlall').onclick=function(){dl('all-files.txt',files.map(function(f){return '=== FILE: '+f.name+' ===\n'+f.text}).join('\n\n'))};
 
 /* ZIP Export */
