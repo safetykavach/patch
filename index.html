@@ -291,14 +291,80 @@ function load(list){
 
 /* ==== GAS IMPORT ==== */
 function gasJsonp(url, params, callback){
-  var cbName='gasCb_'+Date.now()+'_'+Math.floor(Math.random()*99999);
-  var qs=Object.keys(params).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(params[k])}).join('&');
-  var script=document.createElement('script');
-  script.src=url+(url.indexOf('?')>-1?'&':'?')+qs+'&callback='+cbName;
-  var timer=setTimeout(function(){ delete window[cbName]; script.remove(); callback(new Error('Timeout — URL ya deployment check karo')); }, 20000);
-  window[cbName]=function(data){ clearTimeout(timer); delete window[cbName]; script.remove(); callback(null, data); };
-  script.onerror=function(){ clearTimeout(timer); delete window[cbName]; script.remove(); callback(new Error('Script load failed')); };
-  document.body.appendChild(script);
+  url = String(url || '').trim();
+  if(!url){ return callback(new Error('URL khali hai — GAS Web App URL daalo')); }
+  if(url.indexOf('/dev') > -1){
+    return callback(new Error('Aap /dev URL use kar rahe ho. Deploy → Manage deployments → copy the URL that ends in /exec'));
+  }
+  if(!/\/exec(\?|$)/.test(url)){
+    return callback(new Error('URL /exec par khatam hona chahiye. Aapne galat URL copy kiya.'));
+  }
+
+  var qs = Object.keys(params||{}).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(params[k])}).join('&');
+  var fullUrl = url + (url.indexOf('?') > -1 ? '&' : '?') + qs;
+
+  function tryJsonp(){
+    var cbName = 'gasCb_'+Date.now()+'_'+Math.floor(Math.random()*99999);
+    var script = document.createElement('script');
+    var done = false;
+    var timer = setTimeout(function(){
+      if(done) return; done = true;
+      try{ delete window[cbName]; }catch(e){}
+      script.remove();
+      callback(new Error('JSONP timeout (20s). Deploy ka access "Anyone" hai? Naya version deploy kiya?'));
+    }, 20000);
+    window[cbName] = function(data){
+      if(done) return; done = true;
+      clearTimeout(timer);
+      try{ delete window[cbName]; }catch(e){}
+      script.remove();
+      callback(null, data);
+    };
+    script.onerror = function(){
+      if(done) return; done = true;
+      clearTimeout(timer);
+      try{ delete window[cbName]; }catch(e){}
+      script.remove();
+      callback(new Error('JSONP fail. Checklist: 1) Deploy → Manage deployments → Who has access = Anyone  2) Naya version deploy kiya  3) /exec URL use kiya  4) doGet patch save + redeploy kiya'));
+    };
+    script.src = fullUrl + '&callback=' + cbName;
+    document.body.appendChild(script);
+  }
+
+  // Try fetch first — modern GAS "Anyone" deployments return CORS headers.
+  try {
+    fetch(fullUrl, { method:'GET', redirect:'follow', credentials:'omit', cache:'no-store' })
+      .then(function(res){
+        if(!res.ok) throw new Error('HTTP '+res.status);
+        return res.text();
+      })
+      .then(function(text){
+        var t = (text || '').trim();
+        if(/^<!DOCTYPE|^<html/i.test(t)){
+          throw new Error('LOGIN_PAGE');
+        }
+        var json = t;
+        var m = t.match(/^[\w$.]+\(([\s\S]*)\);?\s*$/);
+        if(m) json = m[1];
+        var data;
+        try { data = JSON.parse(json); }
+        catch(e){ throw new Error('INVALID_JSON'); }
+        callback(null, data);
+      })
+      .catch(function(err){
+        var msg = (err && err.message) || '';
+        if(msg === 'LOGIN_PAGE'){
+          return callback(new Error('GAS ne login page return kiya. Deployment ka access "Anyone" set karo (aap abhi "Anyone with Google account" par ho).'));
+        }
+        if(msg === 'INVALID_JSON'){
+          return callback(new Error('GAS se invalid JSON aaya — doGet ka api patch redeploy kiya? Naya version banaya?'));
+        }
+        // Network / CORS → fall back to JSONP
+        tryJsonp();
+      });
+  } catch(e) {
+    tryJsonp();
+  }
 }
 
 function openGasImport(){
@@ -313,6 +379,7 @@ function openGasImport(){
     '<input type="text" id="_gasUrl" placeholder="https://script.google.com/macros/s/.../exec" value="'+esc(savedUrl)+'" style="width:100%;background:var(--code);color:var(--tx);border:1px solid var(--bd);border-radius:7px;padding:8px;font-size:12px;font-family:monospace;">'+
     '<div class="row" style="justify-content:flex-end;gap:8px;">'+
       '<button class="s" onclick="document.getElementById(\'_gasModal\').remove()">Cancel</button>'+
+      '<button class="s" id="_gasTestBtn" style="border-color:#F59E0B;color:#F59E0B;">🧪 Test URL</button>'+
       '<button id="_gasFetchBtn" style="background:var(--ac);">🔄 Fetch List</button>'+
     '</div>'+
     '<div id="_gasStatus" class="mut" style="font-size:12px;min-height:18px;"></div>'+
@@ -323,6 +390,21 @@ function openGasImport(){
     '</div>'+
   '</div>';
   document.body.appendChild(ov);
+
+  document.getElementById('_gasTestBtn').onclick=function(){
+    var url=document.getElementById('_gasUrl').value.trim();
+    var st=document.getElementById('_gasStatus');
+    if(!url){ return toast('URL daalo'); }
+    st.innerHTML='🧪 Testing…';
+    gasJsonp(url, {api:'list'}, function(err, data){
+      if(err){ st.innerHTML='<span class="er">❌ '+esc(err.message)+'</span>'; return; }
+      if(!data || !data.ok){
+        st.innerHTML='<span class="er">❌ Response not OK: '+esc(JSON.stringify(data||{}))+'</span>'; return;
+      }
+      var c=(data.chats||[]).length;
+      st.innerHTML='<span class="ok">✓ URL sahi hai. '+c+' chat(s) mile.</span>';
+    });
+  };
 
   document.getElementById('_gasFetchBtn').onclick=function(){
     var url=document.getElementById('_gasUrl').value.trim();
