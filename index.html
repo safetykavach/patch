@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Code Packer Pro – AI + Editor + Preview</title>
-<!-- SheetJS (Excel/CSV) & JSZip (Project Zip) -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
@@ -24,7 +23,6 @@
 html,body{margin:0;padding:0;background:var(--bg);color:var(--tx);font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;overflow-x:hidden}
 .w{max-width:1100px;margin:0 auto;padding:12px 14px 36px}
 
-/* Sticky Top App Bar */
 .app-topbar{
   position:sticky;top:0;z-index:100;
   background:var(--card);border:1px solid var(--bd);border-radius:var(--radius);
@@ -66,7 +64,6 @@ textarea{font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;min-heigh
 .row input[type=checkbox]{width:17px;height:17px;accent-color:var(--ac);cursor:pointer}
 .row input[type=number]{width:84px}
 
-/* Scrollable Pill Navigation */
 .tabs{
   display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;
   scrollbar-width:none;padding:4px 2px 8px;margin-bottom:8px;
@@ -78,7 +75,6 @@ textarea{font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;min-heigh
 }
 .tabs button.on{background:var(--ac);color:var(--acx);border-color:var(--ac);box-shadow:0 2px 8px rgba(37,99,235,.28)}
 
-/* File Chips Strip */
 #chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
 .chip{
   display:inline-flex;gap:6px;align-items:center;background:var(--card);
@@ -104,10 +100,10 @@ details[open]>summary{margin-bottom:10px}
 .patch-success{background:rgba(22,163,74,0.1);border-color:rgba(22,163,74,0.3);color:var(--ok)}
 .patch-warn{background:rgba(217,119,6,0.12);border-color:rgba(217,119,6,0.35);color:#d97706;cursor:default}
 .patch-fail{background:rgba(220,38,38,0.1);border-color:rgba(220,38,38,0.3);color:var(--er)}
+.patch-pending{background:rgba(37,99,235,0.08);border-color:rgba(37,99,235,0.3);color:var(--ac);cursor:default}
 .patch-fail:hover{background:rgba(220,38,38,0.15);border-color:var(--er)}
 .editor-area{width:100%;height:58vh;background:#181a1f;color:#e2e8f0;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;padding:12px;border-radius:9px;border:1px solid #333;font-size:13px;line-height:1.5}
 
-/* Mobile Responsive Overrides */
 @media (max-width:640px){
   .w{padding:8px 10px 76px}
   .app-topbar{padding:8px 11px;border-radius:10px}
@@ -169,7 +165,7 @@ details[open]>summary{margin-bottom:10px}
     <div id="pout"></div>
   </div>
 
-  <!-- EDITOR -->
+  <!-- EDITOR (hidden under More) -->
   <div class="pane card" id="p-edit">
     <b>📝 Code Editor</b>
     <div class="row">
@@ -179,7 +175,7 @@ details[open]>summary{margin-bottom:10px}
     <textarea id="edit-area" class="editor-area" spellcheck="false"></textarea>
   </div>
 
-  <!-- MAP -->
+  <!-- MAP (hidden under More) -->
   <div class="pane card" id="p-map">
     <b>Function Map</b>
     <div class="row"><button id="bmap">Build map</button><button class="s" id="bcmap">Copy</button></div>
@@ -202,25 +198,25 @@ details[open]>summary{margin-bottom:10px}
     <textarea id="eout" style="min-height:240px" readonly></textarea>
   </div>
 
-  <!-- FIND REPLACE / AI PATCH -->
+  <!-- AI PATCH -->
   <div class="pane card" id="p-fr">
-    <b>🤖 Bulk AI Patch Apply</b>
-    <p class="mut" style="font-size:12px; margin-bottom:8px;">Paste the <b>entire AI response</b> below. The tool will auto-extract all patches, check duplicates, apply them, and give you a report.</p>
+    <b>🤖 Bulk AI Patch</b>
+    <p class="mut" style="font-size:12px; margin-bottom:8px;">Paste the <b>entire AI response</b> below. Click <b>Scan</b> to preview what will change — nothing is applied until you confirm in the popup.</p>
     
     <div id="qbar-patch"></div>
     <textarea id="patch" placeholder="Paste the full AI response here (including markdown blocks)…" style="min-height:180px;"></textarea>
     
     <div class="row" style="margin-top:10px;">
       <label><input type="checkbox" id="pfirst"> Auto-replace if multiple matches</label>
-      <button id="bsmart" style="background:linear-gradient(135deg,#16a34a,#22c55e); font-weight:700;">⚡ Scan & Apply All Patches</button>
-      <button class="s" id="bcopy-logs" onclick="copyAllPatchLogs()" disabled>📋 Copy All Logs</button>
+      <button id="bsmart" style="background:linear-gradient(135deg,#2563eb,#3b82f6); font-weight:700;">🔍 Scan &amp; Review Patches</button>
+      <button class="s" id="bcopy-logs" onclick="copyAllPatchLogs()" disabled>📋 Copy Last Report</button>
       <button class="s" id="bclear-patches" onclick="document.getElementById('patch').value=''; document.getElementById('pst').innerHTML=''; window._lastPatchReport=''; document.getElementById('bcopy-logs').disabled=true;">Clear</button>
     </div>
 
     <div id="pst" style="margin-top:12px; display:flex; flex-direction:column; gap:4px;"></div>
 
     <details style="margin-top:16px;">
-      <summary>⚙️ Manual Find & Replace</summary>
+      <summary>⚙️ Manual Find &amp; Replace</summary>
       <div class="row"><select id="frf" style="max-width:300px"></select></div>
       <div id="qbar-ff"></div>
       <textarea id="ff" placeholder="Find…" style="min-height:60px"></textarea>
@@ -243,7 +239,7 @@ details[open]>summary{margin-bottom:10px}
     <div class="m" id="hist" style="max-height:200px;margin-top:6px;"></div>
   </div>
 
-  <!-- PREVIEW -->
+  <!-- PREVIEW (hidden under More) -->
   <div class="pane card" id="p-preview">
     <b>🖥️ Live Preview + Mock Data</b>
     
@@ -278,6 +274,17 @@ details[open]>summary{margin-bottom:10px}
     <div class="row"><button id="bdlall" class="s">Download Combined .txt</button></div>
   </div>
 
+  <!-- CHANGE LOG (always visible under Export, but page is p-ex) -->
+  <div class="pane card" id="p-changelog">
+    <b>📋 Change Log</b>
+    <p class="mut" style="font-size:12px;">All changes made in this session — patches (success / failed / skipped), manual edits, replaces, resets, undo/redo.</p>
+    <div class="row">
+      <button class="s" onclick="copyChangeLog()">📋 Copy Log</button>
+      <button class="s" onclick="clearChangeLog()">✕ Clear</button>
+    </div>
+    <div id="changeloglist" style="max-height:340px;overflow:auto;background:var(--code);padding:10px;border-radius:9px;font:12px ui-monospace,Consolas,monospace;"></div>
+  </div>
+
   <div id="toast" class="mut" style="position:fixed;bottom:14px;right:14px;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 12px;display:none;z-index:99999;box-shadow:0 4px 12px rgba(0,0,0,.15)"></div>
 </div>
 
@@ -285,7 +292,7 @@ details[open]>summary{margin-bottom:10px}
 
 <script>
 var $=function(s){return document.querySelector(s)};
-var files=[],undo=[],redo=[],hist=[],pfOff={};
+var files=[],undo=[],redo=[],hist=[],pfOff={},changeLog=[];
 var mockSheetData = {};
 
 function esc(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
@@ -296,6 +303,43 @@ function copy(t){
 }
 function dl(name,text){var b=new Blob([text],{type:'text/plain'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove()}
 function lines(t){return t.split(/\r?\n/)}
+
+/* ===== CHANGE LOG ===== */
+function logChange(type, msg, file){
+  changeLog.push({type:type, msg:msg, file:file||'', time:new Date().toLocaleTimeString()});
+  renderChangeLog();
+}
+function renderChangeLog(){
+  var el = document.getElementById('changeloglist');
+  if(!el) return;
+  if(!changeLog.length){
+    el.innerHTML = '<span class="mut">(empty — no changes yet)</span>';
+    return;
+  }
+  el.innerHTML = changeLog.slice().reverse().map(function(e){
+    var cls = e.type==='success'?'ok':(e.type==='failed'?'er':(e.type==='warn'?'warn':''));
+    var prefix = e.type==='success'?'✓':(e.type==='failed'?'✗':(e.type==='warn'?'⚠':'ℹ'));
+    var fileTag = e.file ? ' <span class="mut">['+esc(e.file)+']</span>' : '';
+    return '<div style="padding:5px 0;border-bottom:1px solid var(--bd);"><span class="mut" style="font-size:11px;">'+e.time+'</span> <span class="'+cls+'">'+prefix+'</span>'+fileTag+' '+esc(e.msg)+'</div>';
+  }).join('');
+}
+function copyChangeLog(){
+  if(!changeLog.length){ toast('Log empty'); return; }
+  var text = '=== CHANGE LOG ('+new Date().toLocaleString()+') ===\n';
+  text += changeLog.map(function(e){
+    var p = e.type==='success'?'[OK]':(e.type==='failed'?'[FAIL]':(e.type==='warn'?'[SKIP]':'[INFO]'));
+    return e.time+' '+p+(e.file?' ['+e.file+']':'')+' '+e.msg;
+  }).join('\n');
+  copy(text);
+}
+function clearChangeLog(){
+  if(!changeLog.length) return;
+  if(!confirm('Clear all logs?')) return;
+  changeLog = [];
+  renderChangeLog();
+  toast('Log cleared');
+}
+
 function _normFileName(s){
   return String(s || '')
     .replace(/^[`'"\s]+|[`'"\s]+$/g, '')
@@ -313,22 +357,17 @@ function _baseFileName(s){
 function getF(n){
   if(!n) return null;
   var clean = String(n).replace(/^[`'"\s]+|[`'"\s]+$/g, '').trim();
-  // 1. Exact match
   var exact = files.filter(function(f){ return f.name === clean; })[0];
   if(exact) return exact;
-  // 2. Case-insensitive exact match
   var low = clean.toLowerCase();
   var ci = files.filter(function(f){ return f.name.toLowerCase() === low; })[0];
   if(ci) return ci;
-  // 3. Basename match (ignoring folder paths)
   var base = _baseFileName(clean).toLowerCase();
   var bm = files.filter(function(f){ return _baseFileName(f.name).toLowerCase() === base; })[0];
   if(bm) return bm;
-  // 4. Strip trailing .txt (e.g. "code Portal.gs.txt" <-> "code Portal.gs")
   var noTxtClean = base.replace(/\.txt$/, '');
   var tm = files.filter(function(f){ return _baseFileName(f.name).toLowerCase().replace(/\.txt$/, '') === noTxtClean; })[0];
   if(tm) return tm;
-  // 5. Normalized match (ignoring spaces, underscores, dashes, and extension differences)
   var norm = _normFileName(clean.replace(/\.txt$/i, ''));
   if(norm){
     var nm = files.filter(function(f){ return _normFileName(f.name.replace(/\.txt$/i, '')) === norm; });
@@ -343,14 +382,58 @@ function getF(n){
   return null;
 }
 
-/* tabs */
-var T=[['pack','📦 Pack'],['edit','📝 Editor'],['map','🗺 Map'],['ext','🔍 Extract'],['fr','🤖 AI Patch'],['preview','🖥️ Preview'],['ex','💾 Export']];
+/* ===== TABS (Editor/Map/Preview moved under More) ===== */
+var T=[['pack','📦 Pack'],['ext','🔍 Extract'],['fr','🤖 AI Patch'],['ex','💾 Export'],['more','⋮ More ▾']];
+var SUB_TABS = { edit:'📝 Editor', map:'🗺 Map', preview:'🖥️ Preview' };
 $('#tabs').innerHTML=T.map(function(t){return '<button data-t="'+t[0]+'">'+t[1]+'</button>'}).join('');
-$('#tabs').onclick=function(e){var t=e.target.dataset.t;if(t)show(t)};
-function show(t){T.forEach(function(x){$('#p-'+x[0]).classList.toggle('on',x[0]===t)});[].forEach.call($('#tabs').children,function(b){b.classList.toggle('on',b.dataset.t===t)})}
+
+function show(t){
+  ['pack','edit','map','ext','fr','preview','ex','changelog'].forEach(function(x){
+    var el = $('#p-'+x);
+    if(el) el.classList.toggle('on', x===t || (x==='changelog' && t==='ex'));
+  });
+  var moreActive = ['edit','map','preview'].indexOf(t) > -1;
+  [].forEach.call($('#tabs').children,function(b){
+    if(b.dataset.t === 'more'){ b.classList.toggle('on', moreActive); }
+    else { b.classList.toggle('on', b.dataset.t === t); }
+  });
+  if(t === 'ex') renderChangeLog();
+}
 show('pack');
 
-/* import */
+$('#tabs').onclick=function(e){
+  var t=e.target.dataset.t;
+  if(t === 'more'){ _showMoreMenu(e.target); return; }
+  if(t) show(t);
+};
+
+function _showMoreMenu(btn){
+  var old = document.getElementById('_moreMenu');
+  if(old){ old.remove(); return; }
+  var r = btn.getBoundingClientRect();
+  var m = document.createElement('div');
+  m.id = '_moreMenu';
+  m.style.cssText = 'position:fixed;top:'+(r.bottom+6)+'px;left:'+Math.max(8,Math.min(r.left, window.innerWidth-200))+'px;background:var(--card);border:1px solid var(--bd);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.15);z-index:99999;min-width:180px;overflow:hidden;';
+  m.innerHTML = Object.keys(SUB_TABS).map(function(k,i,arr){
+    var border = i < arr.length-1 ? 'border-bottom:1px solid var(--bd);' : '';
+    return '<div class="more-item" data-t="'+k+'" style="padding:11px 14px;cursor:pointer;font-size:13px;'+border+'">'+SUB_TABS[k]+'</div>';
+  }).join('');
+  document.body.appendChild(m);
+  m.onclick = function(e){
+    var t = e.target.dataset.t;
+    if(t){ show(t); m.remove(); }
+  };
+  setTimeout(function(){
+    document.addEventListener('click', function close(ev){
+      if(!ev.target.closest('#_moreMenu') && ev.target !== btn){
+        m.remove();
+        document.removeEventListener('click', close);
+      }
+    });
+  }, 50);
+}
+
+/* ===== IMPORT ===== */
 var drop=$('#drop'),fi=$('#fi'),fiData=$('#fi-data');
 drop.onclick=function(e){e.stopPropagation(); var m=$('#import-menu'); m.style.display = m.style.display==='block'?'none':'block';};
 document.addEventListener('click', function(e){ if(!e.target.closest('#import-menu') && e.target.id!=='drop') $('#import-menu').style.display='none'; });
@@ -367,53 +450,65 @@ drop.addEventListener('drop',function(e){load(e.dataTransfer.files)});
 fi.onchange=function(){load(fi.files);fi.value=''};
 
 function load(list){
+  var promises = [];
   [].forEach.call(list,function(f){
     var isSheet = /\.(csv|xlsx)$/i.test(f.name);
     var isZip = /\.zip$/i.test(f.name);
     var r=new FileReader();
     
     if (isZip) {
-      r.onload=function(e){
-        var zip = new JSZip();
-        zip.loadAsync(e.target.result).then(function(zippedFiles){
-          var count=0;
-          zippedFiles.forEach(function(path, file){
-            if(!file.dir && /\.(gs|html|js|json|txt)$/i.test(path) && path.indexOf('__MACOSX') === -1){
-              file.async('string').then(function(content){
-                var ex=getF(path);
-                if(ex){ex.text=ex.orig=content}else files.push({name:path,text:content,orig:content});
-                count++;
-                if(count % 5 === 0) refresh();
-              });
-            }
-          }).then(function(){ setTimeout(refresh, 500); toast('ZIP Extracted ✓'); });
-        }).catch(function(err){ toast('ZIP Error: ' + err.message); });
-      };
-      r.readAsArrayBuffer(f);
+      var p = new Promise(function(resolve){
+        r.onload=function(e){
+          var zip = new JSZip();
+          zip.loadAsync(e.target.result).then(function(zippedFiles){
+            var innerPromises = [];
+            zippedFiles.forEach(function(path, file){
+              if(!file.dir && /\.(gs|html|js|json|txt)$/i.test(path) && path.indexOf('__MACOSX') === -1){
+                innerPromises.push(file.async('string').then(function(content){
+                  var ex=getF(path);
+                  if(ex){ex.text=ex.orig=content}else files.push({name:path,text:content,orig:content});
+                }));
+              }
+            });
+            Promise.all(innerPromises).then(function(){
+              toast('ZIP Extracted ✓'); resolve();
+            });
+          }).catch(function(err){ toast('ZIP Error: ' + err.message); resolve(); });
+        };
+        r.readAsArrayBuffer(f);
+      });
+      promises.push(p);
     } else if (isSheet) {
-      r.onload=function(e){
-        try {
-          var data = new Uint8Array(e.target.result);
-          var workbook = XLSX.read(data, {type: 'array'});
-          var sheetName = f.name.replace(/\.[^/.]+$/, "");
-          var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-          var jsonArr = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
-          mockSheetData[sheetName] = jsonArr;
-          toast('Data loaded: ' + sheetName);
-          refresh();
-        } catch(err) { toast('Error: ' + err.message); }
-      };
-      r.readAsArrayBuffer(f);
+      var p2 = new Promise(function(resolve){
+        r.onload=function(e){
+          try {
+            var data = new Uint8Array(e.target.result);
+            var workbook = XLSX.read(data, {type: 'array'});
+            var sheetName = f.name.replace(/\.[^/.]+$/, "");
+            var firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            var jsonArr = XLSX.utils.sheet_to_json(firstSheet, {header: 1});
+            mockSheetData[sheetName] = jsonArr;
+            toast('Data loaded: ' + sheetName);
+          } catch(err) { toast('Error: ' + err.message); }
+          resolve();
+        };
+        r.readAsArrayBuffer(f);
+      });
+      promises.push(p2);
     } else {
-      r.onload=function(){
-        var _txt = String(r.result).replace(/\r\n/g,'\n');
-        var ex=getF(f.name);
-        if(ex){ex.text=ex.orig=_txt}else files.push({name:f.name,text:_txt,orig:_txt});
-        refresh();
-      };
-      r.readAsText(f);
+      var p3 = new Promise(function(resolve){
+        r.onload=function(){
+          var _txt = String(r.result).replace(/\r\n/g,'\n');
+          var ex=getF(f.name);
+          if(ex){ex.text=ex.orig=_txt}else files.push({name:f.name,text:_txt,orig:_txt});
+          resolve();
+        };
+        r.readAsText(f);
+      });
+      promises.push(p3);
     }
   });
+  Promise.all(promises).then(function(){ refresh(); });
 }
 
 /* ==== GAS IMPORT ==== */
@@ -426,7 +521,6 @@ function gasJsonp(url, params, callback){
   if(!/\/exec(\?|$)/.test(url)){
     return callback(new Error('URL /exec par khatam hona chahiye. Aapne galat URL copy kiya.'));
   }
-
   var qs = Object.keys(params||{}).map(function(k){return encodeURIComponent(k)+'='+encodeURIComponent(params[k])}).join('&');
   var fullUrl = url + (url.indexOf('?') > -1 ? '&' : '?') + qs;
 
@@ -458,7 +552,6 @@ function gasJsonp(url, params, callback){
     document.body.appendChild(script);
   }
 
-  // Try fetch first — modern GAS "Anyone" deployments return CORS headers.
   try {
     fetch(fullUrl, { method:'GET', redirect:'follow', credentials:'omit', cache:'no-store' })
       .then(function(res){
@@ -467,9 +560,7 @@ function gasJsonp(url, params, callback){
       })
       .then(function(text){
         var t = (text || '').trim();
-        if(/^<!DOCTYPE|^<html/i.test(t)){
-          throw new Error('LOGIN_PAGE');
-        }
+        if(/^<!DOCTYPE|^<html/i.test(t)){ throw new Error('LOGIN_PAGE'); }
         var json = t;
         var m = t.match(/^[\w$.]+\(([\s\S]*)\);?\s*$/);
         if(m) json = m[1];
@@ -481,12 +572,11 @@ function gasJsonp(url, params, callback){
       .catch(function(err){
         var msg = (err && err.message) || '';
         if(msg === 'LOGIN_PAGE'){
-          return callback(new Error('GAS ne login page return kiya. Deployment ka access "Anyone" set karo (aap abhi "Anyone with Google account" par ho).'));
+          return callback(new Error('GAS ne login page return kiya. Deployment ka access "Anyone" set karo.'));
         }
         if(msg === 'INVALID_JSON'){
-          return callback(new Error('GAS se invalid JSON aaya — doGet ka api patch redeploy kiya? Naya version banaya?'));
+          return callback(new Error('GAS se invalid JSON aaya — doGet ka api patch redeploy kiya?'));
         }
-        // Network / CORS → fall back to JSONP
         tryJsonp();
       });
   } catch(e) {
@@ -525,9 +615,7 @@ function openGasImport(){
     st.innerHTML='🧪 Testing…';
     gasJsonp(url, {api:'list'}, function(err, data){
       if(err){ st.innerHTML='<span class="er">❌ '+esc(err.message)+'</span>'; return; }
-      if(!data || !data.ok){
-        st.innerHTML='<span class="er">❌ Response not OK: '+esc(JSON.stringify(data||{}))+'</span>'; return;
-      }
+      if(!data || !data.ok){ st.innerHTML='<span class="er">❌ Response not OK</span>'; return; }
       var c=(data.chats||[]).length;
       st.innerHTML='<span class="ok">✓ URL sahi hai. '+c+' chat(s) mile.</span>';
     });
@@ -541,7 +629,7 @@ function openGasImport(){
     st.innerHTML='⏳ Fetching chat list…'; lst.innerHTML='';
     gasJsonp(url, {api:'list'}, function(err, data){
       if(err){ st.innerHTML='<span class="er">❌ '+esc(err.message)+'</span>'; return; }
-      if(!data || !data.ok){ st.innerHTML='<span class="er">❌ Response invalid — GAS side me JSON API add karo</span>'; return; }
+      if(!data || !data.ok){ st.innerHTML='<span class="er">❌ Response invalid</span>'; return; }
       var chats=data.chats||[];
       if(!chats.length){ st.innerHTML='No chats found.'; return; }
       st.innerHTML='<span class="ok">✓ '+chats.length+' chat(s) mile</span>';
@@ -551,7 +639,7 @@ function openGasImport(){
         var trashed=c.deleted?' <span style="color:var(--er);font-size:10px;">[bin]</span>':'';
         return '<label style="display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--bd);border-radius:7px;cursor:pointer;font-size:13px;">'+
           '<input type="checkbox" class="gas-chk" data-id="'+esc(c.id)+'" data-title="'+esc(c.title||'')+'" checked style="width:16px;height:16px;">'+
-          '<div style="flex:1;"><b>'+title+'</b>'+trashed+'<div class="mut" style="font-size:11px;">'+esc(String(date))+' · id: '+esc(String(c.id).slice(0,8))+'…</div></div>'+
+          '<div style="flex:1;"><b>'+title+'</b>'+trashed+'<div class="mut" style="font-size:11px;">'+esc(String(date))+'</div></div>'+
         '</label>';
       }).join('');
       document.getElementById('_gasImportBtn').disabled=false;
@@ -619,9 +707,10 @@ function refresh(){
   $('#pv-file').innerHTML = pvOpts || '<option value="">(no HTML found)</option>';
   
   $('#exl').innerHTML=files.map(function(f,i){
-    return '<div class="part"><span>'+esc(f.name)+' <span class="mut">('+f.text.length+' chars)</span>'+(f.text!==f.orig?' <span class="mod">● modified</span>':'')+'</span><button class="s" data-d="'+i+'">Download</button><button class="s" data-c="'+i+'">Copy</button>'+      (f.text!==f.orig?'<button class="s" data-up="'+i+'" title="Upload to GAS (existing will be renamed with timestamp)" style="border-color:var(--ok);color:var(--ok);font-weight:700;">⬆️ Upload</button><button class="s" data-r="'+i+'">Reset</button>':'')+'</div>';
+    return '<div class="part"><span>'+esc(f.name)+' <span class="mut">('+f.text.length+' chars)</span>'+(f.text!==f.orig?' <span class="mod">● modified</span>':'')+'</span><button class="s" data-d="'+i+'">Download</button><button class="s" data-c="'+i+'">Copy</button>'+      (f.text!==f.orig?'<button class="s" data-up="'+i+'" title="Upload to GAS" style="border-color:var(--ok);color:var(--ok);font-weight:700;">⬆️ Upload</button><button class="s" data-r="'+i+'">Reset</button>':'')+'</div>';
   }).join('')||'<span class="mut">No files.</span>';
   showHist();
+  renderChangeLog();
 }
 $('#chips').onclick=function(e){
   var i=e.target.dataset.i; if(i!=null){files.splice(+i,1);refresh()}
@@ -632,14 +721,14 @@ $('#exl').onclick=function(e){
   if(d.d!=null)dl(files[d.d].name,files[d.d].text);
   if(d.c!=null)copy(files[d.c].text);
   if(d.up!=null){ _uploadFileToGas(+d.up); }
-  if(d.r!=null){if(confirm('Reset to original?')){push([{name:files[d.r].name,prev:files[d.r].text}],'Reset');files[d.r].text=files[d.r].orig;refresh()}}
+  if(d.r!=null){if(confirm('Reset to original?')){push([{name:files[d.r].name,prev:files[d.r].text}],'Reset');logChange('info','File reset to original',files[d.r].name);files[d.r].text=files[d.r].orig;refresh()}}
 };
 function _uploadFileToGas(i){
   var f = files[i]; if(!f) return;
   var url = localStorage.getItem('gas_url') || '';
-  if(!url){ toast('Pehle Import → Import from GAS se URL set karo (fetch list once)'); return; }
-  if(!/\/exec(\?|$)/.test(url)){ toast('Saved URL /exec par khatam nahi hota — Import from GAS se dobara set karo'); return; }
-  if(!confirm('Upload "'+f.name+'" to GAS?\n\nExisting file will be renamed to:\n  "'+f.name+' (existing) <dd/mm/yy HH:MM>"\n\nNew content will be saved as:\n  "'+f.name+'"')) return;
+  if(!url){ toast('Pehle Import → Import from GAS se URL set karo'); return; }
+  if(!/\/exec(\?|$)/.test(url)){ toast('Saved URL /exec par khatam nahi hota'); return; }
+  if(!confirm('Upload "'+f.name+'" to GAS?')) return;
   toast('Uploading "'+f.name+'"…');
   fetch(url, {
     method:'POST',
@@ -655,10 +744,11 @@ function _uploadFileToGas(i){
     try { data = JSON.parse(t); }
     catch(e){
       try { var m = t.match(/^[\w$.]+\(([\s\S]*)\);?\s*$/); if(!m) throw new Error('invalid response'); data = JSON.parse(m[1]); }
-      catch(e2){ throw new Error('Invalid JSON from GAS — doPost handler add kiya? Naya version redeploy kiya?'); }
+      catch(e2){ throw new Error('Invalid JSON from GAS'); }
     }
     if(!data || !data.ok) throw new Error((data && data.error) || 'Upload failed');
     f.orig = f.text;
+    logChange('success', 'Uploaded to GAS (backup: '+(data.backup||'none')+')', f.name);
     refresh();
     toast('✅ Uploaded. Backup: ' + (data.backup || '(none)'));
   })
@@ -666,7 +756,6 @@ function _uploadFileToGas(i){
 }
 $('#bdlall').onclick=function(){dl('all-files.txt',files.map(function(f){return '=== FILE: '+f.name+' ===\n'+f.text}).join('\n\n'))};
 
-/* ZIP Export */
 $('#bexportzip').onclick=function(){
   if(!files.length) return toast('No files to export');
   var zip = new JSZip();
@@ -682,7 +771,7 @@ $('#bexportzip').onclick=function(){
   });
 };
 
-/* EDITOR LOGIC */
+/* EDITOR */
 function loadEditor(){
   var name=$('#edit-file').value;
   var f=getF(name);
@@ -693,6 +782,7 @@ $('#bsave-edit').onclick=function(){
   var f=getF(name);
   if(f){
     push([{name:name, prev:f.text}], 'Manual Edit');
+    logChange('success', 'Manual edit saved', name);
     f.text = $('#edit-area').value;
     refresh();
     toast('File Saved ✓');
@@ -791,7 +881,7 @@ var STRICT_PATCH_RULES =
   'STRICT RULES FOR AI (MUST FOLLOW):\n' +
   '1. NEVER guess exact code, sheet names, config keys, or line numbers. First ask me to extract using:\n' +
   '   ' + EXTRACT_REQ_BLOCK.replace(/\n/g, '\n   ') + '\n' +
-  '2. Keep EVERY code line on a SINGLE line — NEVER wrap/break statements across lines (for example, keep "if (x) return fn(y);" on one line, not split after "return").\n' +
+  '2. Keep EVERY code line on a SINGLE line — NEVER wrap/break statements across lines.\n' +
   '3. Use this EXACT patch format for every edit, with NO spaces inside markers:\n' +
   '   FILE: exactFileName\n' +
   '   <<<<<<< FIND\n' +
@@ -800,9 +890,9 @@ var STRICT_PATCH_RULES =
   '   (replacement code)\n' +
   '   >>>>>>> REPLACE\n' +
   '4. Every patch block MUST include ======= and >>>>>>> REPLACE, and NEVER cut off or truncate a patch block.\n' +
-  '5. ALWAYS wrap every patch block AND every extract-requirements request in a copyable fenced code block (a Markdown code fence = three backtick characters on their own line, optionally followed by a language tag such as html, javascript, or text). Never deliver patches or requirements as plain markdown text — markers, indentation, and blank lines must survive copy-paste exactly.\n' +
-  '6. One patch per fenced code block. Do NOT combine multiple FILE patches into a single fenced block. If multiple patches are needed, output them one after another, each in its own block.\n' +
-  '7. Same rule applies to your "Extract Requirements & Syntax" request — wrap the keywords list in a fenced block too, so I can copy it directly into the Extract tab.';
+  '5. ALWAYS wrap every patch block AND every extract-requirements request in a copyable fenced code block.\n' +
+  '6. One patch per fenced code block. Do NOT combine multiple FILE patches into a single fenced block.\n' +
+  '7. Same rule applies to your "Extract Requirements & Syntax" request.';
 
 function instrLite(n, fileListStr){
 return '=== INSTRUCTIONS FOR AI (READ FIRST) ===\n'+
@@ -925,7 +1015,7 @@ function executePackGeneration() {
 $('#pout').onclick=function(e){var i=e.target.dataset.p;if(i!=null)copy(packParts[i])};
 $('#bdlpack').onclick=function(){dl('ai-pack.txt',packParts.join('\n\n'))};
 
-/* extract */
+/* ===== EXTRACT ===== */
 function fmt(L,a,b,ln,head){
   var w=String(b+1).length,o=['=== '+head+' ==='];
   for(var i=a;i<=b;i++)o.push(ln?(('       '+(i+1)).slice(-w)+'| '+L[i]):L[i]);
@@ -985,7 +1075,19 @@ $('#bext').onclick=function(){
     }
     if(!hit)miss.push(k);
   });
-  $('#eout').value=out.join('\n\n');
+  
+  // NEW: Build summary block that goes INTO the output
+  var summary = '=== EXTRACTION SUMMARY ===\n';
+  summary += 'Keywords requested: ' + ks.length + '\n';
+  summary += 'Blocks found: ' + out.length + '\n';
+  if(miss.length){
+    summary += 'Not found (' + miss.length + '): ' + miss.join(', ') + '\n';
+  } else if(ks.length){
+    summary += 'All keywords found ✓\n';
+  }
+  summary += '=== END SUMMARY ===\n\n';
+
+  $('#eout').value = summary + out.join('\n\n');
   $('#est').innerHTML=out.length+' block(s) mile.'+(miss.length?' <span class="er">Nahi mila: '+esc(miss.join(', '))+'</span>':' <span class="ok">Sab mil gaye ✓</span>');
 };
 $('#bcext').onclick=function(){if($('#eout').value)copy($('#eout').value)};
@@ -1016,7 +1118,11 @@ $('#brep').onclick=function(){
   var rx=mkRx();if(!rx)return;var rep=$('#fr').value,g=[],tot=0,details=[];
   targets().forEach(function(f){
     var c=0,nt=f.text.replace(rx,function(){c++;return rep});
-    if(c){g.push({name:f.name,prev:f.text});f.text=nt;tot+=c;details.push('• '+f.name+': '+c+' replacements')}
+    if(c){
+      g.push({name:f.name,prev:f.text});f.text=nt;tot+=c;
+      details.push('• '+f.name+': '+c+' replacements');
+      logChange('success', c+' replacements', f.name);
+    }
   });
   if(!g.length)return $('#frst').textContent='Kuch match nahi hua.';
   push(g,'Replace "'+$('#ff').value.slice(0,30)+'" → "'+rep.slice(0,30)+'" ('+tot+')',details.join('\n'));
@@ -1026,12 +1132,20 @@ $('#brep').onclick=function(){
 $('#bund').onclick=function(){
   var u=undo.pop();if(!u)return toast('Undo ke liye kuch nahi');
   var r=u.g.map(function(x){var f=getF(x.name);var n=f.text;f.text=x.prev;return {name:x.name,prev:n}});
-  redo.push({g:r,label:u.label,detail:u.detail});toast('Undo: '+u.label);hist.push({label:'↶ UNDO '+u.label,detail:'(reverted: '+u.label+')',t:new Date().toLocaleTimeString()});refresh();
+  redo.push({g:r,label:u.label,detail:u.detail});
+  toast('Undo: '+u.label);
+  hist.push({label:'↶ UNDO '+u.label,detail:'(reverted: '+u.label+')',t:new Date().toLocaleTimeString()});
+  logChange('info', 'UNDO: '+u.label);
+  refresh();
 };
 $('#bred').onclick=function(){
   var u=redo.pop();if(!u)return toast('Redo ke liye kuch nahi');
   var r=u.g.map(function(x){var f=getF(x.name);var n=f.text;f.text=x.prev;return {name:x.name,prev:n}});
-  undo.push({g:r,label:u.label,detail:u.detail});toast('Redo: '+u.label);hist.push({label:'↷ REDO '+u.label,detail:'(reapplied: '+u.label+')',t:new Date().toLocaleTimeString()});refresh();
+  undo.push({g:r,label:u.label,detail:u.detail});
+  toast('Redo: '+u.label);
+  hist.push({label:'↷ REDO '+u.label,detail:'(reapplied: '+u.label+')',t:new Date().toLocaleTimeString()});
+  logChange('info', 'REDO: '+u.label);
+  refresh();
 };
 function showHist(){
   $('#hist').textContent = hist.slice(-40).reverse().map(function(h){
@@ -1041,7 +1155,7 @@ function showHist(){
   }).join('\n\n') || '(empty)';
 }
 
-/* SMART AI PATCH LOGIC */
+/* ===== SMART AI PATCH — SCAN ONLY, APPLY VIA POPUP ===== */
 function _normalizePatchMarkers(text){
   return String(text || '')
     .replace(/\r\n/g, '\n')
@@ -1071,11 +1185,9 @@ function _blockAlreadyExists(fileText, repStr, findStr){
   var repTrim = String(repStr || '').trim();
   if(!repTrim) return false;
   if(fileText.indexOf(repStr) > -1) return true;
-
   var normRep = _collapseWrappedStatements(repStr);
   var normFind = _collapseWrappedStatements(findStr);
   if(normRep && normRep === normFind) return true;
-
   if(normRep.length >= 16){
     var normFile = _collapseWrappedStatements(fileText);
     if(normFile.indexOf(normRep) > -1) return true;
@@ -1083,15 +1195,18 @@ function _blockAlreadyExists(fileText, repStr, findStr){
   return false;
 }
 
+var _lastScanLog = '';
+
 function _doApplyPatch(){
   var rawSrc = $('#patch').value;
   if(!rawSrc.trim()){toast('Patch textarea khali hai');return;}
   
   var src = _normalizePatchMarkers(rawSrc);
   var n=0, sel=$('#frf').value, lastFname='';
-  var resultsHtml = [];
-  var successCount = 0, warnCount = 0, failCount = 0;
-  var g = {};
+  var pendingPatches = [];     // Patches ready to apply (NOT yet applied)
+  var alreadyApplied = [];     // Skipped (already in file)
+  var failedPatches = [];      // Not found
+  var logLines = [];
 
   var scanPos = 0;
   var findMarkerRe = /(?:^|\n)[ \t]*<{5,9}[ \t]*FIND[ \t]*\n/g;
@@ -1110,17 +1225,13 @@ function _doApplyPatch(){
         .trim();
       lastFname = explicitFile;
     } else {
-      // Fallback: check Markdown headings like `## B. `mailtrigger.gs`` or `### index_1 Portal.html`
       var hdrMatches = prefix.match(/(?:^|\n)[ \t]*#{1,4}[ \t]+[^\n\r]+/g);
       if(hdrMatches && hdrMatches.length){
         var lastHdr = hdrMatches[hdrMatches.length - 1];
         var tickFile = lastHdr.match(/`([^`]+\.[a-zA-Z0-9]{1,8})`/);
         var plainFile = lastHdr.match(/([A-Za-z0-9_ .-]+\.(?:gs|html|htm|js|ts|css|json|txt|md))/i);
         var cand = tickFile ? tickFile[1].trim() : (plainFile ? plainFile[1].trim() : '');
-        if(cand && getF(cand)){
-          explicitFile = cand;
-          lastFname = cand;
-        }
+        if(cand && getF(cand)){ explicitFile = cand; lastFname = cand; }
       }
     }
     var fname = explicitFile || lastFname || (sel && sel!=='__all' ? sel : (files[0] && files[0].name));
@@ -1134,18 +1245,18 @@ function _doApplyPatch(){
     var parsed = chunk.match(/^<{5,9}[ \t]*FIND[ \t]*\n([\s\S]*?)\n={5,9}[ \t]*\n([\s\S]*?)(?:\n[ \t]*>{5,9}[ \t]*REPLACE\b[\s\S]*)?$/);
 
     if(!parsed){
-      failCount++;
       var hasSep = /(?:^|\n)[ \t]*={5,9}[ \t]*(\n|$)/.test(chunk);
       var reason = !hasSep
-        ? 'Missing <code>=======</code> separator — ya to AI response incomplete/truncated hai, ya AI ne separator nahi diya'
-        : (!hasReplace ? 'Truncated block (missing <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</code>)' : 'Malformed FIND/REPLACE block');
-      resultsHtml.push('<div class="patch-item patch-fail">⚠️ <b>#'+n+'</b> FORMAT ISSUE in '+esc(fname || 'unknown')+': '+reason+'</div>');
+        ? 'Missing ======= separator'
+        : (!hasReplace ? 'Truncated block (missing >>>>>>> REPLACE)' : 'Malformed FIND/REPLACE block');
+      failedPatches.push({ num:n, file:fname||'unknown', reason:reason });
+      logLines.push('#'+n+' FAILED ['+(fname||'unknown')+']: '+reason);
       continue;
     }
 
     if(!hasReplace){
-      failCount++;
-      resultsHtml.push('<div class="patch-item patch-fail">⚠️ <b>#'+n+'</b> TRUNCATED BLOCK in '+esc(fname || 'unknown')+': Missing <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</code> (end cut off)</div>');
+      failedPatches.push({ num:n, file:fname||'unknown', reason:'Truncated block' });
+      logLines.push('#'+n+' FAILED ['+(fname||'unknown')+']: Truncated block');
       continue;
     }
 
@@ -1154,10 +1265,6 @@ function _doApplyPatch(){
     var repStr = parsed[2] !== undefined ? parsed[2] : '';
     var autoRouted = false;
 
-    // Cross-file auto-detect:
-    // 1) Agar FILE: ka naam imported files se match nahi hua (e.g. `code Portal.gs` vs `Code.txt`), ya
-    // 2) Target file mein FIND block nahi mila (e.g. AI ne heading badli par FILE: tag bhool gaya),
-    // to baaki sab imported files mein FIND block search karke sahi file auto-detect karein.
     function _findMatchingFileAcrossAll(excludeFile){
       var exactHits = files.filter(function(cand){
         if(excludeFile && cand === excludeFile) return false;
@@ -1187,110 +1294,179 @@ function _doApplyPatch(){
     
     if(!f){
       var loadedNames = files.map(function(x){ return x.name; }).join(', ') || '(none)';
-      failCount++;
-      resultsHtml.push('<div class="patch-item patch-fail">❌ <b>#'+n+'</b> FILE NOT FOUND: <code>'+esc(fname)+'</code> <span class="mut">(Imported: '+esc(loadedNames)+')</span></div>');
+      failedPatches.push({ num:n, file:fname||'unknown', reason:'File not found (imported: '+loadedNames+')' });
+      logLines.push('#'+n+' FAILED: File not found ['+fname+']');
       continue;
     }
 
     if(_blockAlreadyExists(f.text, repStr, findStr)){
-      warnCount++;
-      resultsHtml.push('<div class="patch-item patch-warn">⚠️ <b>#'+n+'</b> SKIPPED in '+esc(f.name)+': <b>this block is already exists</b></div>');
+      alreadyApplied.push({ num:n, file:f.name });
+      logLines.push('#'+n+' SKIPPED ['+f.name+']: already applied previously');
       continue;
     }
     
     var cnt = f.text.split(findStr).length - 1;
-    var usedFuzzy = false, applied = false, startLine = 0;
     
     if(cnt > 1 && !$('#pfirst').checked){
-      failCount++;
-      resultsHtml.push('<div class="patch-item patch-fail">⚠️ <b>#'+n+'</b> AMBIGUOUS ('+cnt+'x) in '+esc(f.name)+'</div>');
+      failedPatches.push({ num:n, file:f.name, reason:'Ambiguous ('+cnt+'x matches)' });
+      logLines.push('#'+n+' FAILED ['+f.name+']: ambiguous ('+cnt+'x)');
       continue;
     }
     
     if(cnt > 0){
-      if(!g[f.name]) g[f.name] = f.text;
       var i0 = f.text.indexOf(findStr);
-      startLine = f.text.slice(0, i0).split('\n').length;
-      f.text = f.text.slice(0, i0) + repStr + f.text.slice(i0 + findStr.length);
-      applied = true;
+      var startLine = f.text.slice(0, i0).split('\n').length;
+      pendingPatches.push({ num:n, file:f, findStr:findStr, repStr:repStr, line:startLine, fuzzy:false, autoRouted:autoRouted });
+      logLines.push('#'+n+' PENDING ['+f.name+']: will apply at L'+startLine + (autoRouted?' (auto-matched file)':''));
     } else {
       var fz = _advancedFuzzyFind(f.text, findStr);
       if(fz){
-        if(!g[f.name]) g[f.name] = f.text;
-        startLine = f.text.slice(0, fz.start).split('\n').length;
-        f.text = f.text.slice(0, fz.start) + repStr + f.text.slice(fz.start + fz.len);
-        applied = true; usedFuzzy = true;
+        var startLine2 = f.text.slice(0, fz.start).split('\n').length;
+        pendingPatches.push({ num:n, file:f, findStr:findStr, repStr:repStr, start:fz.start, len:fz.len, line:startLine2, fuzzy:true, autoRouted:autoRouted });
+        logLines.push('#'+n+' PENDING ['+f.name+']: fuzzy match at L'+startLine2);
+      } else {
+        var feedback = _generateAIFeedback(f.name, findStr, f.text);
+        window['_aiFeedback_'+n] = feedback;
+        failedPatches.push({ num:n, file:f.name, reason:'NOT FOUND', feedback:feedback });
+        logLines.push('#'+n+' FAILED ['+f.name+']: NOT FOUND');
       }
-    }
-    
-    if(applied){
-      successCount++;
-      var routeTag = autoRouted ? ' <span style="font-size:10px;opacity:0.85;background:#38bdf8;color:#000;padding:1px 4px;border-radius:3px;">[Auto-Matched File]</span>' : '';
-      var tag = usedFuzzy ? ' <span style="font-size:10px;opacity:0.7;background:#facc15;color:#000;padding:1px 4px;border-radius:3px;">[Auto-Fixed]</span>' : '';
-      resultsHtml.push('<div class="patch-item patch-success">✅ <b>#'+n+'</b> APPLIED in '+esc(f.name)+' (L'+startLine+')'+routeTag+tag+'</div>');
-    } else {
-      failCount++;
-      var feedback = _generateAIFeedback(f.name, findStr, f.text);
-      window['_aiFeedback_'+n] = feedback;
-      resultsHtml.push('<div class="patch-item patch-fail" onclick="copy(window[\'_aiFeedback_'+n+'\'])" title="Click to copy AI instructions">❌ <b>#'+n+'</b> NOT FOUND in '+esc(f.name)+'<br><span style="font-size:11px;margin-top:4px;display:inline-block;">Click to copy AI fix instructions.</span></div>');
     }
   }
   
   if(n === 0){
     var hint = /FIND|REPLACE/i.test(rawSrc)
-      ? 'Markers mile par format incomplete/broken hai — check <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt; FIND</code>, <code>=======</code>, aur <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt; REPLACE</code>.'
+      ? 'Markers mile par format incomplete/broken hai.'
       : 'No valid FIND/REPLACE blocks found in the text.';
     $('#pst').innerHTML = '<div class="patch-item patch-fail">❌ '+hint+'</div>';
-    window._lastPatchReport = '';
-    if($('#bcopy-logs')) $('#bcopy-logs').disabled = true;
     return;
   }
+
+  // Build scan log text
+  var logText = '=== PATCH SCAN REPORT ('+new Date().toLocaleTimeString()+') ===\n';
+  logText += 'Total scanned: '+n+' | To apply: '+pendingPatches.length+' | Already applied: '+alreadyApplied.length+' | Failed: '+failedPatches.length+'\n';
+  logText += '----------------------------------------\n';
+  logText += logLines.join('\n');
+  logText += '\n\n>>> NOTE: ' + pendingPatches.length + ' patch(es) are NOT yet applied. Click "Apply All" in the popup to apply them. <<<';
+  if(alreadyApplied.length) logText += '\n>>> These patches were applied previously and will be skipped: ' + alreadyApplied.map(function(p){return '#'+p.num;}).join(', ');
+  if(failedPatches.length) logText += '\n>>> These patches could not be matched: ' + failedPatches.map(function(p){return '#'+p.num;}).join(', ');
+  _lastScanLog = logText;
+
+  // Store for apply
+  window._pendingPatches = pendingPatches;
+  window._patchFailedInfo = failedPatches;
+  window._patchAlreadyInfo = alreadyApplied;
+
+  // Show popup
+  _showPatchPopup(pendingPatches, alreadyApplied, failedPatches, n, logText);
+}
+
+function _showPatchPopup(pendingPatches, alreadyApplied, failedPatches, total, logText){
+  var old = document.getElementById('_patchPreviewModal');
+  if(old) old.remove();
+  
+  var pendingHtml = pendingPatches.length === 0
+    ? '<div class="patch-pending" style="opacity:0.7;">No new patches to apply.</div>'
+    : pendingPatches.map(function(p){
+        return '<div class="patch-pending">⏳ <b>#'+p.num+'</b> PENDING in '+esc(p.file.name)+' (L'+p.line+')'+(p.fuzzy?' <span style="font-size:10px;background:#facc15;color:#000;padding:1px 4px;border-radius:3px;">fuzzy</span>':'')+(p.autoRouted?' <span style="font-size:10px;background:#38bdf8;color:#000;padding:1px 4px;border-radius:3px;">auto-file</span>':'')+'</div>';
+      }).join('');
+  
+  var alreadyHtml = alreadyApplied.length === 0 ? '' : alreadyApplied.map(function(p){
+    return '<div class="patch-warn">⚠️ <b>#'+p.num+'</b> ALREADY APPLIED in '+esc(p.file)+' — will skip</div>';
+  }).join('');
+  
+  var failedHtml = failedPatches.length === 0 ? '' : failedPatches.map(function(p){
+    var feedbackAttr = p.feedback ? ' onclick="copy(window[\'_aiFeedback_'+p.num+'\'])" title="Click to copy AI fix instructions" style="cursor:pointer;"' : '';
+    return '<div class="patch-fail"'+feedbackAttr+'>❌ <b>#'+p.num+'</b> FAILED in '+esc(p.file)+': '+esc(p.reason)+(p.feedback?' <span style="font-size:11px;">(click to copy AI fix)</span>':'')+'</div>';
+  }).join('');
+
+  var summary = '<div style="font-weight:700;margin-bottom:8px;font-size:14px;">Scanned <b>'+total+'</b> → <span style="color:var(--ac);">'+pendingPatches.length+' to apply</span>, <span class="warn">'+alreadyApplied.length+' already applied</span>, <span class="er">'+failedPatches.length+' failed</span></div>';
+
+  var hint = '<div style="font-size:12px;line-height:1.5;padding:10px 12px;background:rgba(37,99,235,0.06);border:1px solid rgba(37,99,235,0.25);border-radius:7px;margin-bottom:10px;">'
+    + '<b>⚠️ Note:</b> The patches below have <b>NOT been applied yet</b>. Click <b>"✅ Apply All"</b> to apply them.'
+    + (alreadyApplied.length ? '<br><b>Previously applied:</b> '+alreadyApplied.length+' patch(es) will be skipped (already present in files).' : '')
+    + (failedPatches.length ? '<br><b>Failed:</b> '+failedPatches.length+' patch(es) could not be matched.' : '')
+    + '</div>';
+
+  var ov = document.createElement('div');
+  ov.id = '_patchPreviewModal';
+  ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML = '<div style="background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:16px;width:min(720px,100%);max-height:88vh;display:flex;flex-direction:column;gap:10px;box-shadow:0 20px 60px rgba(0,0,0,.3);">'
+    + '<div style="font-weight:700;font-size:15px;">🔍 Patch Scan Results</div>'
+    + hint
+    + summary
+    + '<div style="overflow-y:auto;flex:1;max-height:44vh;display:flex;flex-direction:column;gap:4px;border:1px solid var(--bd);padding:8px;border-radius:8px;background:var(--code);">'
+    +   pendingHtml + alreadyHtml + failedHtml
+    + '</div>'
+    + '<div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;border-top:1px solid var(--bd);padding-top:10px;">'
+    +   '<button class="s" onclick="copy(_lastScanLog)">📋 Copy Log</button>'
+    +   '<div style="display:flex;gap:8px;">'
+    +     '<button class="s" onclick="_closePatchPopup()">Cancel</button>'
+    +     '<button style="background:linear-gradient(135deg,#16a34a,#22c55e);font-weight:700;" ' + (pendingPatches.length===0?'disabled':'') + ' onclick="_applyPendingPatches()">✅ Apply All ('+pendingPatches.length+')</button>'
+    +   '</div>'
+    + '</div>'
+    + '</div>';
+  document.body.appendChild(ov);
+}
+
+function _closePatchPopup(){
+  var m = document.getElementById('_patchPreviewModal');
+  if(m) m.remove();
+  window._pendingPatches = null;
+  window._patchFailedInfo = null;
+  window._patchAlreadyInfo = null;
+}
+
+function _applyPendingPatches(){
+  var pp = window._pendingPatches;
+  var failedInfo = window._patchFailedInfo || [];
+  var alreadyInfo = window._patchAlreadyInfo || [];
+  if(!pp || !pp.length){ toast('No pending patches'); _closePatchPopup(); return; }
+  
+  var g = {};
+  var appliedCount = 0;
+  var resultsHtml = [];
+  
+  pp.forEach(function(p){
+    if(!g[p.file.name]) g[p.file.name] = p.file.text;
+    if(p.fuzzy){
+      p.file.text = p.file.text.slice(0, p.start) + p.repStr + p.file.text.slice(p.start + p.len);
+    } else {
+      var i0 = p.file.text.indexOf(p.findStr);
+      if(i0 > -1){
+        p.file.text = p.file.text.slice(0, i0) + p.repStr + p.file.text.slice(i0 + p.findStr.length);
+      }
+    }
+    appliedCount++;
+    var tag = p.fuzzy ? ' <span style="font-size:10px;background:#facc15;color:#000;padding:1px 4px;border-radius:3px;">Auto-Fixed</span>' : '';
+    var routeTag = p.autoRouted ? ' <span style="font-size:10px;background:#38bdf8;color:#000;padding:1px 4px;border-radius:3px;">Auto-Matched File</span>' : '';
+    resultsHtml.push('<div class="patch-item patch-success">✅ <b>#'+p.num+'</b> APPLIED in '+esc(p.file.name)+' (L'+p.line+')'+routeTag+tag+'</div>');
+    logChange('success', 'Patch #'+p.num+' APPLIED at L'+p.line, p.file.name);
+  });
+  
+  // Log skipped/failed
+  alreadyInfo.forEach(function(p){ logChange('warn', 'Patch #'+p.num+' skipped (already applied previously)', p.file); });
+  failedInfo.forEach(function(p){ logChange('failed', 'Patch #'+p.num+' failed: '+p.reason, p.file); });
   
   var gr = Object.keys(g).map(function(k){ return {name:k, prev:g[k]}; });
-  if(gr.length > 0) push(gr, 'Bulk AI Patch ('+successCount+' applied)', 'Processed '+n+' patches');
+  if(gr.length > 0) push(gr, 'Bulk AI Patch ('+appliedCount+' applied)', '');
   
-  var summary = '<div style="font-weight:700;margin-bottom:8px;font-size:14px;">Scanned <b>'+n+'</b> patches → <span class="ok">'+successCount+' Applied</span>, <span class="warn">'+warnCount+' Already Exists</span>, <span class="er">'+failCount+' Failed</span></div>';
+  // Close popup
+  _closePatchPopup();
+  
+  // Show summary in main page
+  var summary = '<div style="font-weight:700;margin-bottom:8px;font-size:14px;">Applied <span class="ok">'+appliedCount+'</span> patches · <span class="warn">'+alreadyInfo.length+' skipped</span> · <span class="er">'+failedInfo.length+' failed</span></div>';
   $('#pst').innerHTML = summary + resultsHtml.join('');
-
-  var plainLogs = resultsHtml.map(function(itemHtml){
-    return itemHtml
-      .replace(/<br\s*\/?>/gi, ' — ')
-      .replace(/<[^>]+>/g, '')
-      .replace(/&gt;/g, '>')
-      .replace(/&lt;/g, '<')
-      .replace(/&amp;/g, '&')
-      .replace(/\s*Click to copy AI fix instructions\.?/gi, '')
-      .trim();
-  });
-
-  var failedFeedbacks = [];
-  for(var idx=1; idx<=n; idx++){
-    if(window['_aiFeedback_'+idx]) failedFeedbacks.push(window['_aiFeedback_'+idx]);
-  }
-
-  var fullReport =
-    'AI PATCH REPORT (' + new Date().toLocaleTimeString() + ')\n' +
-    'Scanned: ' + n + ' | Applied: ' + successCount + ' | Already Exists (Skipped): ' + warnCount + ' | Failed: ' + failCount + '\n' +
-    '----------------------------------------\n' +
-    plainLogs.join('\n') +
-    (failedFeedbacks.length
-      ? '\n\n========================================\nFAILED PATCHES DETAILS FOR AI\n========================================\n\n' + failedFeedbacks.join('\n\n---\n\n')
-      : '') +
-    '\n\n' + EXTRACT_REQ_BLOCK;
-
-  window._lastPatchReport = fullReport;
+  
+  window._lastPatchReport = _lastScanLog;
   if($('#bcopy-logs')) $('#bcopy-logs').disabled = false;
   
-  if(failCount === 0 && warnCount === 0) toast('All '+successCount+' patches applied! ✓');
-  else if(warnCount > 0 && failCount === 0) toast(successCount+' applied, '+warnCount+' skipped (already exists).');
-  else toast(successCount+' applied, '+warnCount+' already exists, '+failCount+' failed.');
-  
+  toast('✅ '+appliedCount+' patches applied');
   refresh();
 }
 
 function copyAllPatchLogs(){
-  if(!window._lastPatchReport){ toast('Pehle AI Patch run karo'); return; }
-  copy(window._lastPatchReport);
+  if(!window._lastPatchReport && !_lastScanLog){ toast('Pehle AI Patch scan karo'); return; }
+  copy(_lastScanLog || window._lastPatchReport);
 }
 
 function _advancedFuzzyFind(text, find){
@@ -1318,7 +1494,7 @@ function _advancedFuzzyFind(text, find){
     var charStart = 0;
     for(var p=0; p<bestMatch.start; p++) charStart += tLines[p].length + 1;
     var charLen = 0;
-    for(var k=0; k<bestMatch.len; k++){ charLen += tLines[bestMatch.start+k].length; if(k<bestMatch.len-1) charLen += 1; }
+    for(var k2=0; k2<bestMatch.len; k2++){ charLen += tLines[bestMatch.start+k2].length; if(k2<bestMatch.len-1) charLen += 1; }
     return {start: charStart, len: charLen};
   }
 
@@ -1362,9 +1538,10 @@ But the actual code in the file looks slightly different. Here are the closest m
 \`\`\`
 ${closest}
 \`\`\`
-Please analyze why it didn't match (maybe line-wrapping, spacing, indentation, or missing lines). Then provide a NEW FIND/REPLACE patch using the EXACT text from the "closest matching lines" above, with each code line kept on a single line.`;
+Please analyze why it didn't match (maybe line-wrapping, spacing, indentation, or missing lines). Then provide a NEW FIND/REPLACE patch using the EXACT text from the "closest matching lines" above.`;
 }
-$('#bsmart').onclick = _doApplyPatch;
+
+$('#bsmart').onclick = function(){ _doApplyPatch(); };
 
 /* quick paste */
 function quickSelect(id){var t=document.getElementById(id);if(!t)return;t.focus();t.select();toast('Selected ✓')}
@@ -1398,9 +1575,12 @@ function addQuickBtns(id, containerId, mergeApply){
   c.dataset.ready='1'; c.className='qbar';
   c.innerHTML='<button type="button" onclick="quickSelect(\''+id+'\')">☑️ Select All</button><button type="button" onclick="quickPaste(\''+id+'\','+(mergeApply?'true':'false')+')">📋 Paste'+(mergeApply?' & Apply':'')+'</button><button type="button" onclick="quickClear(\''+id+'\')">✕ Clear</button>';
 }
-addQuickBtns('kw','qbar-kw',false); addQuickBtns('patch','qbar-patch',true); addQuickBtns('ff','qbar-ff',false); addQuickBtns('fr','qbar-fr',false);
+addQuickBtns('kw','qbar-kw',false);
+addQuickBtns('patch','qbar-patch',false);  // CHANGED: no longer auto-applies
+addQuickBtns('ff','qbar-ff',false);
+addQuickBtns('fr','qbar-fr',false);
 
-/* PREVIEW & INSPECT LOGIC */
+/* PREVIEW & INSPECT */
 $('#binspect').onclick=function(){
   var fr=$('#pv-frame');
   if(!fr.contentWindow || !fr.contentWindow.appState){
@@ -1412,9 +1592,7 @@ $('#binspect').onclick=function(){
     var win = window.open("", "_blank");
     win.document.write("<html><head><title>AppState Inspector</title><style>body{background:#1e1e1e;color:#d4d4d4;font-family:monospace;padding:20px;}</style></head><body><h2>🔍 appState Inspector</h2><pre>" + esc(json) + "</pre></body></html>");
     win.document.close();
-  } catch(e) {
-    toast('Error: ' + e.message);
-  }
+  } catch(e) { toast('Error: ' + e.message); }
 };
 
 $('#bfullscreen').onclick=function(){ $('#pv-frame').classList.add('fs'); $('#fs-exit').style.display='flex'; };
@@ -1423,6 +1601,10 @@ $('#fs-exit').onclick=function(){ $('#pv-frame').classList.remove('fs'); this.st
 function buildPreviewHtml(html) {
   var gsFile = files.filter(function(f){ return /\.gs$/i.test(f.name) || /function handleRequest/i.test(f.text); })[0];
   var gsCode = gsFile ? gsFile.text : '';
+  
+  // FIX: escape </script> inside injected GAS code so it can't break out of the tag
+  var safeGsCode = gsCode.replace(/<\/script>/gi, '<\\/script>');
+  
   var END_TAG = '<' + '/script>', START_TAG = '<' + 'script>';
   
   var shim = START_TAG + '(function(){'
@@ -1449,7 +1631,7 @@ function buildPreviewHtml(html) {
     + 'window.LockService={getScriptLock:function(){return{tryLock:function(){return true},releaseLock:function(){}}}};'
     + 'window.Logger={log:function(){} };'
     + 'window.UrlFetchApp={fetch:function(){return{getContentText:function(){return "{}"},getResponseCode:function(){return 200}}}};'
-    + gsCode
+    + safeGsCode
     + 'window.callBackend=function(action,data){'
     +   'return new Promise(function(resolve){setTimeout(function(){try {if (typeof handleRequest === "function") {var res = handleRequest(action, data ? JSON.stringify(data) : undefined);resolve(res);} else {resolve({success:true, data:{}, site:{}, msg:"handleRequest not found"});}} catch(e) {var msg = (e && e.message) ? e.message : String(e);resolve({success:false, error:msg});}}, 60);});'
     + '};'
